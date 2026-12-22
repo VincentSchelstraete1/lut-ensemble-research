@@ -1,8 +1,17 @@
 """Hardware reports. None means unknown and is never replaced by 0.
 
 estimate.py computes rough LUT counts from a model. vivado.py reads real tool reports.
+
+    @backend('my_flow')
+    def my_flow(model, positions, combiner):
+        ...
+        return HardwareReport(...)      # for the ensemble keeping only `positions`
+
+Add a file to this folder to add a backend, and see docs/DEVELOPER_GUIDE.md.
 """
+import importlib
 import json
+import pkgutil
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -11,6 +20,7 @@ STAGES = ('estimated', 'synthesized', 'placed_and_routed')
 SCOPES = ('circuit', 'component')
 NUMBERS = ('luts', 'flip_flops', 'dsps', 'brams', 'latency_cycles', 'latency_ns', 'fmax_mhz',
            'throughput_per_s')
+BACKENDS = {}
 
 
 @dataclass
@@ -49,3 +59,16 @@ class HardwareReport:
     @staticmethod
     def load(path):
         return HardwareReport(**json.loads(Path(path).read_text()))
+
+
+def backend(name):
+    def add(function):
+        if name in BACKENDS:
+            raise ValueError(f'Hardware backend {name!r} is already registered')
+        BACKENDS[name] = function
+        return function
+    return add
+
+
+for _module in pkgutil.iter_modules(__path__):
+    importlib.import_module(f'{__name__}.{_module.name}')

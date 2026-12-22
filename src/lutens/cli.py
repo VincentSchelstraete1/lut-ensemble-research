@@ -5,7 +5,7 @@
   select   choose members on the select role and freeze the choices
   explore  measure frozen choices on the explore role
   report   print a table over experiments
-  cost     estimate the LUTs of a trained ensemble
+  cost     hardware report of a trained ensemble (estimated LUTs by default)
   time     measure training speed on synthetic data and extrapolate
 """
 import argparse
@@ -23,8 +23,8 @@ from . import experiment
 from .config import SMOKE_EPOCHS, run_config
 from .data import roles
 from .device import CHOICES, provenance, setup
-from .hardware.estimate import estimate
-from .models.ensemble import build
+from .hardware import BACKENDS
+from .models.ensemble import build, member_ids
 from .runs import open_run
 from .train import evaluate, make_optimizer, train_run
 
@@ -83,9 +83,11 @@ def parser():
     q.add_argument('experiments', type=Path, nargs='+')
     q.add_argument('--csv', type=Path)
 
-    q = add('cost', 'estimate hardware', data=False)
+    q = add('cost', 'hardware report', data=False)
     q.add_argument('run', type=Path)
     q.add_argument('--keep-members', type=int, nargs='+', help='positions to keep, default all')
+    q.add_argument('--backend', choices=sorted(BACKENDS), default='estimate')
+    q.add_argument('--combiner', default='sum')
 
     q = add('time', 'measure speed', data=False)
     model_options(q)
@@ -168,7 +170,9 @@ def main(argv=None):
         if args.csv:
             table.to_csv(args.csv, index=False)
     elif args.command == 'cost':
-        print(json.dumps(asdict(estimate(open_run(args.run).model(), args.keep_members)), indent=2))
+        model = open_run(args.run).model()
+        positions = member_ids(args.keep_members or range(model.n_members), model.n_members)
+        print(json.dumps(asdict(BACKENDS[args.backend](model, positions, args.combiner)), indent=2))
     elif args.command == 'time':
         print(json.dumps(dict(benchmark(args, device), torch=provenance(device)['versions']['torch'])))
 

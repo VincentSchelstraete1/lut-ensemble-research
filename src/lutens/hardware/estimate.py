@@ -10,7 +10,7 @@ These are estimates before logic optimization. Vivado can merge and simplify fur
 """
 from ..combine import combiner as get_combiner
 from ..models import architecture
-from . import HardwareReport
+from . import HardwareReport, backend
 
 METHOD = 'LUTCost over reachable neurons (lutens.hardware.estimate)'
 
@@ -50,6 +50,7 @@ def member_parts(model, i):
     return parts
 
 
+@backend('estimate')
 def estimate(model, positions=None, combiner='sum'):
     """Estimated report for the circuit that keeps only `positions` of one trained ensemble."""
     positions = list(range(model.n_members)) if positions is None else sorted(positions)

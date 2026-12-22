@@ -1,7 +1,7 @@
 # Baseline configurations
 
 One file per published model. `model` keys keep the names used in the archived `hparams.yml`
-files, so they can be compared directly (`tests/test_configs.py` does this). Two names are easy
+files, so they can be compared directly (`tests/test_frozen.py` does this). Two names are easy
 to misread:
 
 - `shared_output_bitwidth`: bits of each **member's** output.
