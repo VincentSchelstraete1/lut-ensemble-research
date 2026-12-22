@@ -120,16 +120,40 @@ def explore(out, **where):
     return results
 
 
-def report(outs):
-    """One table row per frozen choice, over any number of experiments. Random seeds are averaged."""
-    import pandas as pd
-
-    rows = []
+def explored(outs):
     for out in map(Path, outs):
         f, lock = frozen(out)
         e = json.loads((out / 'exploration.json').read_text())
         if e['selection_sha256'] != lock:
             raise ValueError(f'{out}: exploration belongs to another selection')
+        yield out, f, e
+
+
+def report_seeds(outs):
+    """Strategies against their controls, paired by training seed. See stats.py."""
+    import pandas as pd
+
+    from .stats import across_experiments
+    listed = []
+    for out, f, e in explored(outs):
+        budgets = {open_run(r['path']).config['training']['epochs'] for r in f['runs']}
+        listed.append(dict(
+            pool=[(m['model'], m['seed']) for m in f['pool']],
+            context=f'{"/".join(map(str, sorted(budgets)))} epochs, {f["combiner"]}, {e["results"][0]["metrics"]["rows"]} explore rows'
+                    + (', smoke' if f['smoke'] else ''),
+            results=[dict(method=r['selector'].split(':')[0], keep=r['keep'], luts=r['estimated_circuit_luts'],
+                          accuracy=r['metrics']['tie_split_accuracy_pct']) for r in e['results']]))
+    columns = ['group', 'method', 'keep', 'against', 'n', 'mean', 'low', 'high', 'p', 'p_adjusted', 'reading']
+    return pd.DataFrame(across_experiments(listed)['comparisons'], columns=columns).rename(
+        columns=dict(mean='points', p_adjusted='p_holm'))
+
+
+def report(outs):
+    """One table row per frozen choice, over any number of experiments. Random seeds are averaged."""
+    import pandas as pd
+
+    rows = []
+    for out, f, e in explored(outs):
         for r in e['results']:
             rows.append(dict(experiment=out.name, pool='+'.join(x['label'] for x in f['runs']), smoke=f['smoke'],
                              combiner=f['combiner'], selector=r['selector'].split(':')[0], keep=r['keep'],

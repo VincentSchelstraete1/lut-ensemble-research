@@ -150,6 +150,84 @@ export const marker = (color: string, fill: DotSeries['fill'] = 'solid') =>
   fill === 'solid' ? { color, borderColor: SURFACE, borderWidth: 2, opacity: 1 }
     : { color: fill === 'half' ? `${color}66` : SURFACE, borderColor: color, borderWidth: 2, opacity: 1 }
 
+/* ---- Tables of numbers as colour ---- */
+
+/** One hue for amounts. Two hues around a neutral middle for values with a sign. */
+export const AMOUNT = ['#F4F1FC', '#B3A2EE', '#7B61D9', '#4E37A0'], SIGNED = ['#2F6DB8', '#A9C6E8', '#F1EFF5', '#F0B08C', '#B9501A']
+
+const channels = (hex: string) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16))
+/** `at` runs from 0 to 1 along the colours. */
+export function shade(colors: string[], at: number): string {
+  const x = Math.min(1, Math.max(0, at)) * (colors.length - 1), i = Math.min(colors.length - 2, Math.floor(x))
+  const a = channels(colors[i]), b = channels(colors[i + 1])
+  return `#${a.map((v, k) => Math.round(v + (b[k] - v) * (x - i)).toString(16).padStart(2, '0')).join('')}`
+}
+const luminance = (hex: string) => {
+  const [r, g, b] = channels(hex).map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b
+}
+/** The usual ink where it can be read, else black or white. One of them always has a contrast of 4.5. */
+export const inkOn = (hex: string) => {
+  const l = luminance(hex) + 0.05
+  return l / (luminance(INK) + 0.05) >= 4.5 ? INK : 1.05 / l >= 4.5 ? '#FFFFFF' : '#000000'
+}
+
+export interface Heat {
+  rows: string[]; columns: string[]; values: Num[][]; x: string; y: string; colors: string[]; low: number; high: number
+  /** Number in a cell. */
+  short: (v: number) => string
+  tip: (row: number, column: number, v: number) => { title: string; value: string; label: string }
+}
+
+/** Every cell carries its number, so the colour is never needed to read it. Unknown is a dash. */
+export function heatChart(o: Heat): EChartsCoreOption {
+  const b = base(null), size = Math.max(o.rows.length, o.columns.length)
+  const cells = o.values.flatMap((row, i) => row.map((v, j) => ({
+    value: [j, i, v], color: v === null ? '#F6F4FA' : shade(o.colors, (v - o.low) / (o.high - o.low)),
+    html: v === null ? '' : (t => tip(t.title, [{ color: shade(o.colors, (v - o.low) / (o.high - o.low)), value: t.value, label: t.label }]))(o.tip(i, j, v)),
+  })))
+  const category = (data: string[]) => ({ type: 'category', data, axisLine: { show: false }, axisLabel: { ...text, color: INK, interval: 0, fontSize: size > 10 ? 11 : 12 }, splitLine: { show: false } })
+  return {
+    ...b, grid: { ...(b.grid as object), top: 4, right: 4 },
+    xAxis: axis(o.x, category(o.columns)),
+    yAxis: { ...axis(o.y, { nameGap: 14, nameMoveOverlap: true }), ...category(o.rows), inverse: true },
+    tooltip: { ...(b.tooltip as object), trigger: 'item', formatter: (p: { data: { html?: string } }) => p.data.html ?? '' },
+    series: [{
+      type: 'custom', name: o.y, encode: { x: 0, y: 1 }, data: cells,
+      renderItem: (p: { dataIndex: number }, api: { coord: (v: number[]) => number[]; size: (v: number[]) => number[] }) => {
+        const cell = cells[p.dataIndex], [x, y] = api.coord([cell.value[0]!, cell.value[1]!]), [w, h] = api.size([1, 1]), v = cell.value[2]
+        const box = { type: 'rect', shape: { x: x - w / 2 + 1, y: y - h / 2 + 1, width: w - 2, height: h - 2, r: 4 }, style: { fill: cell.color } }
+        // A member beside itself is left empty, because nothing is missing there.
+        const label = v !== null ? o.short(v) : o.rows[cell.value[1]!] === o.columns[cell.value[0]!] ? '' : '–'
+        return { type: 'group', children: [box, { type: 'text', silent: true, style: { x, y, text: label, align: 'center', verticalAlign: 'middle', fill: inkOn(cell.color), fontSize: size > 10 ? 10 : 12.5, fontFamily: FONT } }] }
+      },
+    }],
+  }
+}
+
+/** One bar per member, coloured by group, with a line for the whole ensemble. */
+export function barChart(o: {
+  names: string[]; groups: { name: string; color: string; values: Num[] }[]; x: string; y: string; format: (v: number) => string; reference?: { y: number; label: string }
+}): EChartsCoreOption {
+  const b = base(o.groups.length > 1 ? o.groups.map(g => ({ name: g.name, icon: 'roundRect', itemStyle: { color: g.color } })) : null)
+  return {
+    ...b, grid: { ...(b.grid as object), top: o.groups.length > 1 ? 52 : 26 },
+    // Beside the line, its label would hide the values of the bars.
+    xAxis: axis(o.reference ? `${o.x} (dashed: ${o.reference.label})` : o.x, { type: 'category', data: o.names, axisLabel: { ...text, interval: 0 } }),
+    yAxis: yAxis(o.y, o.format, { scale: false, max: o.reference ? Math.ceil((Math.max(o.reference.y, ...o.groups.flatMap(g => g.values.map(v => v ?? 0))) + 4) / 10) * 10 : undefined }),
+    tooltip: { ...(b.tooltip as object), trigger: 'item', formatter: (p: { data: { html?: string } }) => p.data?.html ?? '' },
+    series: o.groups.map((g, i) => ({
+      type: 'bar', name: g.name, barGap: '-100%', barMaxWidth: 34, itemStyle: { color: g.color, borderRadius: [4, 4, 0, 0] },
+      data: g.values.map((v, k) => (v === null ? { value: null } : { value: v, html: tip(`Member ${o.names[k]}, ${g.name}`, [{ color: g.color, value: `${v.toFixed(2)}%`, label: o.y.replace(' (%)', '').toLowerCase() }]) })),
+      label: { show: true, position: 'top', color: INK, fontFamily: FONT, fontSize: o.names.length > 10 ? 10 : 12, formatter: (p: { value: Num }) => (p.value === null ? '' : p.value.toFixed(o.names.length > 10 ? 0 : 1)) },
+      markLine: i === 0 && o.reference ? {
+        symbol: 'none', silent: true, lineStyle: { color: MUTED, width: 1.5, type: [6, 4] },
+        label: { show: false }, data: [{ yAxis: o.reference.y }],
+      } : undefined,
+    })),
+  }
+}
+
 /** Accuracy against a resource, with one frontier per group. */
 export function tradeoffChart(o: {
   series: DotSeries[]; frontier: { name: string; points: [number, number][] }[]; x: string; y: string; log: boolean; limit: Num

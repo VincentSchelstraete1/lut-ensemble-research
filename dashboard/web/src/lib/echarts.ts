@@ -1,9 +1,9 @@
-import { CustomChart, LineChart, ScatterChart } from 'echarts/charts'
+import { BarChart, CustomChart, LineChart, ScatterChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, LegendScrollComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
 import { init, use, type EChartsCoreOption } from 'echarts/core'
 import { SVGRenderer } from 'echarts/renderers'
 
-use([CustomChart, LineChart, ScatterChart, GridComponent, LegendComponent, LegendScrollComponent, MarkLineComponent,
+use([BarChart, CustomChart, LineChart, ScatterChart, GridComponent, LegendComponent, LegendScrollComponent, MarkLineComponent,
   MarkPointComponent, TooltipComponent, SVGRenderer])
 
 export const createChart = (el: HTMLElement) => init(el, null, { renderer: 'svg' })

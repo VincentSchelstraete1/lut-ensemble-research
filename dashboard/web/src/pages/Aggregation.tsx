@@ -33,7 +33,7 @@ export function Aggregation() {
             <thead><tr><th>Ensemble</th><th>Combined by</th><th>Members</th><th className="num">Accuracy</th><th className="num">Loss</th><th className="num">Est. LUTs</th></tr></thead>
             <tbody>{rows.map(r => <tr key={r.key}>
               <td><Link to={`/pruning?experiment=${encodeURIComponent(r.p.id)}`}>{r.p.labels.join(' + ') || r.p.folder}</Link> {r.p.smoke && <SmokeTag />}<br /><small>{r.p.folder}</small></td><td>{known.find(k => k.key === r.p.combiner)?.label}</td>
-              <td><span className="model nowrap"><Glyph total={r.p.pool.length} kept={r.members} color={architecture(r.p.pool[0].architecture).color} />{r.s === 'unpruned' ? 'All' : `${selector(r.s).label}, ${r.keep}`}</span></td>
+              <td><span className="model nowrap"><Glyph total={r.p.pool.length} kept={r.members} color={r.p.pool.map(m => architecture(m.architecture).color)} />{r.s === 'unpruned' ? 'All' : `${selector(r.s).label}, ${r.keep}`}</span></td>
               <td className="num">{percent(r.accuracy?.mean)}</td><td className="num">{decimal(r.loss?.mean, 4)}</td><td className="num">{count(r.luts?.mean)}</td></tr>)}</tbody>
           </table></div> : <Empty title="No explored full-length ensemble yet" action={<ShowSmoke found={index.pruning.filter(x => x.smoke).length} />}><p>Every <code>lutens explore</code> result appears here under the combiner it used.</p></Empty>}
         </Panel>

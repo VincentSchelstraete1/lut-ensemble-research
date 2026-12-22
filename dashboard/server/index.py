@@ -2,7 +2,7 @@
 import time
 from pathlib import Path
 
-from . import extras, pruning, runs
+from . import analyses, extras, planner, pruning, runs, seeds
 from .files import Reader, find, is_hardware
 
 REPO = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ class Library:
 
     def index(self, now=None):
         now = now or time.time()
-        out = dict(sources=[], runs=[], pruning=[], hardware=[], plans=[], problems=[])
+        out = dict(sources=[], runs=[], pruning=[], hardware=[], plans=[], problems=[], analyses=[])
         plans, reports = [], []
         for name, root in self.sources.items():
             out['sources'].append(dict(name=name, path=str(root), exists=root.is_dir()))
@@ -40,6 +40,8 @@ class Library:
                         out['runs'].append(runs.load(self.reader, path.parent, key, name, now))
                     elif path.name == 'selection.json':
                         out['pruning'].append(pruning.load(self.reader, path.parent, key, name))
+                    elif path.name == 'analysis.json':
+                        out['analyses'].append(analyses.load(self.reader, path.parent, key, name))
                     elif path.name == 'plan.json':
                         plans.append((path, name, key))
                     elif is_hardware(path):
@@ -58,6 +60,8 @@ class Library:
         out['archive'] = extras.archive(self.repo)
         out['baselines'] = extras.baselines(self.repo)
         out['budget'] = extras.budget(self.repo)
+        out['planner'], out['planner_note'] = planner.load(self.repo, out)
+        out['seeds'] = seeds.load(out)
         out['milestones'] = extras.milestones(out)
         return out
 

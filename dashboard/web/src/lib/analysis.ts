@@ -1,5 +1,5 @@
 /** Pure functions behind the pages. They summarize saved numbers and never invent one. */
-import type { Hardware, Index, Num, PruningExperiment, PruningResult, Run } from './types'
+import type { Analysis, Hardware, Index, Num, PruningExperiment, PruningResult, Run } from './types'
 import type { Metric } from './registry'
 import { count } from './format'
 
@@ -148,6 +148,21 @@ export function directBaselines(p: PruningExperiment, all: PruningExperiment[]) 
     })
     .filter((b, i, list) => list.findIndex(x => x.label === b.label && x.accuracy === b.accuracy) === i)
 }
+
+/** The same checkpoints in the same order, so member numbers mean the same thing. */
+export const sameMembers = (p: PruningExperiment, a: Analysis) =>
+  !p.withheld && p.smoke === a.smoke && p.pool.length === a.pool.length && p.checkpoints.join() === a.checkpoints.join()
+
+/** One line per size, largest first. Of several random choices the first seed is shown. */
+export function selectionPath(p: PruningExperiment, method: string): PruningResult[] {
+  const own = p.results.filter(r => r.selector === method), first = own[0]?.seed ?? null
+  return [...p.results.filter(r => r.selector === 'unpruned'), ...own.filter(r => r.seed === first && r.keep < p.pool.length)]
+    .sort((a, b) => b.keep - a.keep)
+}
+
+/** Accuracy kept and LUTs saved against the full ensemble, in percent. Unknown stays unknown. */
+export const retention = (accuracy: Num | undefined, full: Num | undefined) => (accuracy == null || !full ? null : 100 * accuracy / full)
+export const saving = (luts: Num | undefined, full: Num | undefined) => (luts == null || !full ? null : 100 * (1 - luts / full))
 
 /* ---- Hardware ---- */
 

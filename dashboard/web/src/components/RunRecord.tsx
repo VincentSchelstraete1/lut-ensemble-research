@@ -30,6 +30,7 @@ export const ProvenanceFacts = ({ run }: { run: Run }) => {
     ['Commit', <><code>{short(p.commit as string, 12)}</code>{p.dirty === true ? ' with uncommitted changes' : p.dirty === false ? ' clean' : ''}</>],
     ['Program', run.legacy ? 'study.py' : 'lutens'], ['Device', `${show(p.device)}, ${show(p.threads)} threads`], ['Platform', show(p.platform)],
     ['Python', show(p.python).split(' ')[0]], ['Packages', show(p.versions)], ['Checkpoint rule', show(p.selection)],
+    ['Continued after a stop', run.resumed ? `${run.resumed} time${run.resumed > 1 ? 's' : ''}` : 'No'],
     ['Checkpoint hash', <code>{short(run.checkpoint_sha256, 16)}</code>], ['Command', <code>{show(p.command)}</code>], ['Folder', <code>{run.path}</code>],
   ]} />
 }

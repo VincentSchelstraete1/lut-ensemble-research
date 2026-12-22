@@ -47,13 +47,15 @@ export function Tile({ label, value, detail, tint = 'white', span = 3, children 
 }
 
 /** One cell per ensemble member. Filled cells are kept, open cells are pruned. */
-export function Glyph({ total, kept, color, size = 'small' }: { total: number; kept?: number[]; color: string; size?: 'small' | 'large' }) {
+export function Glyph({ total, kept, color, size = 'small' }: { total: number; kept?: number[]; color: string | string[]; size?: 'small' | 'large' }) {
+  // Pools of several architectures pass one colour per member.
+  const own = (i: number) => (typeof color === 'string' ? color : color[i])
   const columns = Math.ceil(Math.sqrt(total)), keep = kept && new Set(kept)
   const label = keep ? `${keep.size} of ${total} members kept` : membersText(total)
   return (
     <span className={`glyph glyph-${size}`} role="img" aria-label={label} title={label} style={{ '--n': columns } as CSSProperties}>
       {Array.from({ length: total }, (_, i) => (
-        <i key={i} style={!keep || keep.has(i) ? { background: color } : { boxShadow: `inset 0 0 0 1.5px ${color}66` }} />
+        <i key={i} style={!keep || keep.has(i) ? { background: own(i) } : { boxShadow: `inset 0 0 0 1.5px ${own(i)}66` }} />
       ))}
     </span>
   )
@@ -74,6 +76,8 @@ const STATUS: Record<string, { label: string; icon: LucideIcon; tone: string; hi
   running: { label: 'Training', icon: LoaderCircle, tone: 'live', hint: 'Its log is still growing' },
   stalled: { label: 'Stopped?', icon: TriangleAlert, tone: 'warn', hint: 'Recorded as running, but the log has not grown for a while' },
   planned: { label: 'Planned', icon: CircleDashed, tone: 'idle', hint: 'In the study plan, not started' },
+  failed: { label: 'Failed', icon: TriangleAlert, tone: 'warn', hint: 'Stopped with an error or by the user. Its last finished epoch is kept.' },
+  blocked: { label: 'Blocked', icon: TriangleAlert, tone: 'warn', hint: 'Its folder holds a run with other settings' },
   unreadable: { label: 'Unreadable', icon: TriangleAlert, tone: 'warn', hint: 'The record could not be read' },
 }
 export function StatusPill({ status }: { status: Status | 'planned' }) {

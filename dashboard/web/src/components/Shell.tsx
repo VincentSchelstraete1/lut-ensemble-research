@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Combine, Cpu, FileChartColumn, FlaskConical, LayoutGrid, ListTree, Scissors } from 'lucide-react'
+import { ArrowLeftRight, ClipboardList, Combine, Cpu, FileChartColumn, FlaskConical, LayoutGrid, ListTree, Scissors, Waypoints } from 'lucide-react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { useLab } from '../lib/data'
 import { ago } from '../lib/format'
@@ -6,7 +6,9 @@ import { ago } from '../lib/format'
 const PAGES = [
   { to: '/', label: 'Overview', icon: LayoutGrid },
   { to: '/experiments', label: 'Experiments', icon: ListTree },
+  { to: '/planner', label: 'Planner', icon: ClipboardList },
   { to: '/models', label: 'Model comparison', icon: ArrowLeftRight },
+  { to: '/ensembles', label: 'Ensemble explorer', icon: Waypoints },
   { to: '/pruning', label: 'Pruning', icon: Scissors },
   { to: '/aggregation', label: 'Aggregation', icon: Combine },
   { to: '/hardware', label: 'Hardware', icon: Cpu },

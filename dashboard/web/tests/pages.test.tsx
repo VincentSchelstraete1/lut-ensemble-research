@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../src/App'
 import type { Index } from '../src/lib/types'
-import { hardware, index, run } from './make'
+import { analysis, hardware, index, plan, planned, pruned, run } from './make'
 
 // Charts need a real layout engine. Their options are tested apart, and the pages are tested by their text and tables.
 vi.mock('../src/lib/echarts', () => ({ createChart: () => ({ setOption() {}, resize() {}, dispose() {}, on() {}, off() {} }), chartSvg: () => '' }))
@@ -21,7 +21,7 @@ function open(path: string, data: Index) {
 beforeEach(() => { localStorage.clear(); requests.length = 0 })
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-const PAGES: [string, string][] = [['/', 'Overview'], ['/experiments', 'Experiments'], ['/models', 'Model comparison'], ['/pruning', 'Pruning'], ['/aggregation', 'Aggregation'], ['/hardware', 'Hardware'], ['/reports', 'Reports']]
+const PAGES: [string, string][] = [['/', 'Overview'], ['/experiments', 'Experiments'], ['/planner', 'Planner'], ['/ensembles', 'Ensemble explorer'], ['/models', 'Model comparison'], ['/pruning', 'Pruning'], ['/aggregation', 'Aggregation'], ['/hardware', 'Hardware'], ['/reports', 'Reports']]
 test.each(PAGES)('%s opens with no artifacts at all', async (path, title) => {
   open(path, index())
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
@@ -62,4 +62,64 @@ test('a run page says what was not recorded', async () => {
   open('/experiments/a~b~x-1', index({ runs: [run()] }))
   expect(await screen.findByText(/Not evaluated/)).toBeTruthy()
   expect(screen.getByText('Best validation accuracy')).toBeTruthy()
+})
+
+test('the explorer shows members, pairs and the saved choices of the same checkpoints only', async () => {
+  open('/ensembles', index({ analyses: [analysis()], pruning: [pruned({ id: 'other', checkpoints: ['d'], folder: 'other' }), pruned()] }))
+  const members = within(await screen.findByRole('table', { name: 'Member contribution' }))
+  expect(members.getAllByText('56.00%')).toHaveLength(2)
+  expect(members.getAllByText('+0.0500')).toHaveLength(2)
+  const path = within(screen.getByRole('table', { name: 'Members kept at each size' }))
+  expect(path.getAllByRole('row')).toHaveLength(3)   // the heading, both members, one member
+  expect(path.getAllByLabelText('removed')).toHaveLength(1)
+  expect(screen.getByRole('link', { name: 'Open in Pruning' }).getAttribute('href')).toContain('a~e')
+  // The pair table leaves unknown values open.
+  await userEvent.click(screen.getByRole('button', { name: 'Error correlation' }))
+  await userEvent.click(within(screen.getByText('Correlation of errors').closest('figure')!).getByRole('button', { name: 'Show as table' }))
+  expect(within(screen.getByText('Correlation of errors').closest('figure')!).getAllByText('–')).toHaveLength(4)
+})
+
+test('a link to something that is not there says so', async () => {
+  open('/ensembles?analysis=gone', index({ analyses: [analysis()] }))
+  expect(await screen.findByText(/was not found/)).toBeTruthy()
+})
+
+test('pruning shows accuracy kept, LUTs saved and the reading of the seed comparison', async () => {
+  const c = { group: 'G', method: 'greedy', keep: 1, against: 'random', n: 3, mean: 6, sd: 1, low: 3.5, high: 8.5, seeds: [1, 2, 3], wins: 3, p: 0.25, smallest_p: 0.25, effect: 4, p_adjusted: 0.25, reading: 'exploratory' }
+  open('/pruning', index({ pruning: [pruned()], seeds: { pruning: { summaries: [], comparisons: [c, { ...c, group: 'another ensemble', mean: 99 }] }, sizes: {} } }))
+  const row = within((await screen.findByText('Greedy, keep 1')).closest('tr')!)
+  expect(row.getByText('90.00%')).toBeTruthy()
+  expect(row.getByText('75.00%')).toBeTruthy()
+  const random = within(screen.getByText('Random, keep 1 (mean of 2)').closest('tr')!)
+  expect(random.getAllByText('–')).toHaveLength(2)   // unknown LUTs do not become a saving
+  const seeds = within(screen.getByRole('table', { name: 'Comparisons across training seeds' }))
+  expect(seeds.getByText('Exploratory')).toBeTruthy()
+  expect(seeds.getByText('Greedy − random choice')).toBeTruthy()
+  expect(seeds.queryByText('+99.00')).toBeNull()
+})
+
+test('the planner lists what is missing and only hands over commands', async () => {
+  const items = [planned({ name: 'done', status: 'complete', run: 'r', commit: 'abcdef0123', dirty: true, steps: { analyzed: false, selected: false, explored: false }, next: 'lutens analyze r' }), planned({ name: 'other', elsewhere: 'running', run: 'q' }), planned({ name: 'open' })]
+  open('/planner', index({ planner: [plan(items, { hypothesis: 'It helps' })] }))
+  expect(await screen.findByText('1 of 3 runs')).toBeTruthy()
+  expect(screen.getByText('It helps')).toBeTruthy()
+  expect(screen.getAllByText('Not written in the plan')).toHaveLength(2)
+  const table = () => within(screen.getByRole('table', { name: 'Planned runs' }))
+  expect(within(table().getByText('done').closest('tr')!).getByText(/uncommitted changes/)).toBeTruthy()
+  expect(within(table().getByText('other').closest('tr')!).queryByText(/lutens train/)).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Missing 1' }))
+  expect(table().getAllByRole('row')).toHaveLength(2)
+  const user = userEvent.setup()   // with a clipboard
+  await user.click(table().getByRole('button', { name: /^Copy: lutens train/ }))
+  expect(await navigator.clipboard.readText()).toBe('lutens train --config a.yml --out runs/x')
+  expect(requests.every(([url, init]) => url.startsWith('/api/') && (init?.method ?? 'GET') === 'GET')).toBe(true)
+})
+
+test('a new plan appears once nothing is missing', async () => {
+  open('/planner?plan=new', index({ baselines: [{ name: 'NeuraLUT-XS', architecture: 'neuralut', file: 'configs/neuralut/xs.yml' }], budget: { epochs: 100, rule: null, file: 'x' } }))
+  expect(await screen.findByText('Pick at least one model.')).toBeTruthy()
+  await userEvent.type(screen.getByLabelText('Name'), 'My plan')
+  await userEvent.click(screen.getByLabelText('NeuraLUT-XS'))
+  expect(screen.getByLabelText('Plan file', { selector: 'pre' }).textContent).toContain('out: runs/my-plan\nconfigs: [configs/neuralut/xs.yml]')
+  expect(screen.getByText('12 runs')).toBeTruthy()
 })

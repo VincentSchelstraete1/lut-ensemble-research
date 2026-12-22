@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { readable } from './analysis'
-import type { Epoch, Hardware, Index, PruningExperiment, Run } from './types'
+import type { Analysis, Epoch, Hardware, Index, PruningExperiment, Run } from './types'
 
 const FAST = 5000, SLOW = 20000
 
@@ -44,6 +44,7 @@ export interface Lab {
   runs: Run[]
   pruning: PruningExperiment[]
   hardware: Hardware[]
+  analyses: Analysis[]
   smoke: boolean
   setSmoke: (on: boolean) => void
   hiddenSmoke: number
@@ -67,7 +68,8 @@ export function LabProvider({ children, waiting }: { children: ReactNode; waitin
     if (!index) return null
     const all = readable(index), show = (x: { smoke: boolean }) => smoke || !x.smoke
     return {
-      index, runs: all.filter(show), pruning: index.pruning.filter(show), hardware: index.hardware.filter(show), smoke,
+      index, runs: all.filter(show), pruning: index.pruning.filter(show), hardware: index.hardware.filter(show),
+      analyses: index.analyses.filter(show), smoke,
       hiddenSmoke: all.filter(r => r.smoke).length,
       setSmoke: (on: boolean) => { localStorage.setItem('smoke', on ? 'on' : 'off'); setSmokeState(on) },
     }

@@ -2,6 +2,11 @@ import type { Num } from './types'
 
 export const NONE = '–'
 export const decimal = (v: Num | undefined, digits = 2) => (v === null || v === undefined ? NONE : v.toFixed(digits))
+/** Correlations: a real minus sign, no minus before zero, and no leading zero where space is short. */
+export const correlation = (v: number, tight = false) => {
+  const s = Math.abs(v).toFixed(2), sign = v < 0 && Number(s) ? '−' : ''
+  return sign + (tight ? (Number(s) ? s.replace(/^0/, '') : '0') : s)
+}
 export const percent = (v: Num | undefined) => (v === null || v === undefined ? NONE : `${v.toFixed(2)}%`)
 export const count = (v: Num | undefined) => (v === null || v === undefined ? NONE : Math.round(v).toLocaleString('en-US'))
 

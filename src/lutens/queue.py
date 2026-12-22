@@ -11,16 +11,13 @@ import sys
 import time
 from collections import Counter
 from dataclasses import dataclass
-from itertools import product
 from pathlib import Path
 
-import yaml
-
-from .config import SMOKE_EPOCHS, run_config
+from . import plan
+from .config import run_config
 from .device import git, training_code
 from .train import in_use, only_process
 
-KEYS = {'out', 'configs', 'members', 'seeds', 'epochs', 'layout', 'aggregation', 'snapshot_every', 'smoke'}
 # States of a run. Only the first two are started.
 PLANNED, STOPPED, RUNNING, COMPLETE, BLOCKED = 'planned', 'stopped', 'running', 'complete', 'blocked'
 
@@ -41,29 +38,15 @@ class Item:
 
 
 def read_plan(path, out=None):
-    """(output folder, runs). `out` replaces the folder named in the plan. Every run is checked here, so a typo shows up now and not after hours."""
-    p = yaml.safe_load(Path(path).read_text())
-    if not isinstance(p, dict) or set(p) - KEYS or not {'out', 'configs', 'members', 'seeds'} <= set(p):
-        raise ValueError(f'{path}: needs out, configs, members and seeds, and allows only {sorted(KEYS)}')
-    smoke = p.get('smoke', False)
-    epochs = p.get('epochs') or (SMOKE_EPOCHS if smoke else None)
-    if epochs is None:
-        raise ValueError(f'{path}: epochs is missing. There is no default budget.')
-    more = dict(layout=p.get('layout', 'hybrid'), aggregation=p.get('aggregation', 'sum'),
-                snapshot_every=p.get('snapshot_every', 0))
+    """(output folder, runs). `out` replaces the folder named in the plan.
+
+    Every run is checked here, so a typo shows up now and not after hours.
+    """
+    p = plan.read(path)
     out = Path(out or p['out'])
-    items = []
-    # One seed is finished for every size before the next seed starts.
-    for seed, config, n in product(p['seeds'], map(Path, p['configs']), p['members']):
-        name = f'{config.parent.name}-{config.stem}-n{n}{"-single" if more["layout"] == "single" else ""}-s{seed}'
-        options = ('--config', config, '--members', n, '--seed', seed, '--epochs', epochs, '--layout', more['layout'],
-                   '--aggregation', more['aggregation'], '--snapshot-every', more['snapshot_every'],
-                   *(['--smoke'] if smoke else []))
-        items.append(Item(out / name, run_config(config, n, seed, epochs, smoke=smoke, **more),
-                          tuple(map(str, options))))
-    if len({i.name for i in items}) != len(items):
-        raise ValueError(f'{path}: two runs would have the same name')
-    return out, items
+    more = {k: p[k] for k in ('layout', 'aggregation', 'snapshot_every', 'smoke')}
+    return out, [Item(out / r['name'], run_config(r['config'], r['members'], r['seed'], p['epochs'], **more),
+                      tuple(plan.options(p, r))) for r in plan.runs(p)]
 
 
 def state(item):

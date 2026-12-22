@@ -12,6 +12,8 @@
 | Changed, mismatched or held-out data is refused | `test_data.py`, `test_scores.py`, `test_pipeline.py` |
 | Killed runs continue to byte-identical results, on the CPU. Queued runs survive failures and interruptions | `test_queue.py`, [DEVICES.md](DEVICES.md) |
 | Exported Verilog equals the trained networks in simulation: full, pruned and mixed ensembles | `test_rtl.py`, [HARDWARE.md](HARDWARE.md) |
+| Member analysis equals slow, obvious recalculations and the pruning tool. It opens `select` rows only | `test_stats.py` |
+| Intervals, exact tests and adjustments equal SciPy or known answers. Three seeds are never called supported | `test_stats.py`, [ANALYSIS.md](ANALYSIS.md) |
 | The tests can fail: seven deliberate bugs were all caught, one of them only after a test was strengthened | done by hand |
 
 The archived-weight comparison used synthetic inputs. Published accuracies were not recomputed, because
@@ -38,6 +40,9 @@ is verified in simulation only, so clock speed is unknown. See [HARDWARE.md](HAR
 6. **Mixed architectures** in one jointly trained ensemble build, train and prune correctly in small
    tests. Nothing is known about their accuracy.
 7. **Final evaluation** has no code, on purpose. It needs a written plan first.
+
+8. **Seed comparisons of pruning strategies** on real data. No full-length ensemble has been pruned yet, so
+   those tables have only been filled by smoke runs and tests.
 
 Explore rows are reused across experiments, so choosing methods by explore results gradually becomes
 optimistic. The final comparison should use untouched rows, once.

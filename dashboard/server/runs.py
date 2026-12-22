@@ -134,5 +134,6 @@ def load(reader, folder, run_id, source, now):
         seconds_per_epoch=per_epoch, parameters=cost.get('trainable_parameters'),
         eta_seconds=per_epoch * (planned - len(rows)) if status == 'running' and per_epoch and planned else None,
         updated_at=updated, checkpoints=checkpoints, checkpoint_sha256=record.get('sha256'),
+        resumed=len(record.get('resumed') or []), error=record.get('error') if status == 'failed' else None,
         provenance=dict(pick(record, PROVENANCE_KEYS),
                         command=' '.join(command) if isinstance(command, list) else command))

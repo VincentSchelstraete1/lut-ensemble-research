@@ -4,6 +4,7 @@
   resume    continue a stopped run exactly where it was
   queue     work through a plan of runs, on CPU or on several GPUs
   check     recompute a run's checkpoint-role metrics and compare them with its record
+  analyze   how members agree, differ and complement each other, on the select role
   select    choose members on the select role and freeze the choices
   explore   measure frozen choices on the explore role
   report    print a table over experiments
@@ -82,6 +83,12 @@ def parser():
     q.add_argument('runs', type=Path, nargs='+')
     q.add_argument('--quiet', action='store_true', help='do not print the metrics')
 
+    q = add('analyze', 'compare the members of a pool')
+    q.add_argument('runs', type=Path, nargs='+', help='run directories or checkpoint files; several form a pool')
+    q.add_argument('--smoke', action='store_true')
+    q.add_argument('--out', type=Path, required=True, help='new directory')
+    q.add_argument('--cache', type=Path, help='score cache, default runs/scores')
+
     q = add('select', 'choose and freeze members')
     q.add_argument('--run', type=Path, nargs='+', required=True, help='run directories or checkpoint files; several form a pool')
     q.add_argument('--keep', type=int, nargs='+', required=True)
@@ -101,6 +108,7 @@ def parser():
     q = add('report', 'print results', data=False)
     q.add_argument('experiments', type=Path, nargs='+')
     q.add_argument('--csv', type=Path)
+    q.add_argument('--seeds', action='store_true', help='compare strategies over training seeds')
 
     q = add('cost', 'hardware report', data=False)
     q.add_argument('run', type=Path)
@@ -219,6 +227,13 @@ def main(argv=None):
                 sys.exit(f'{path}: MISMATCH on {device}. Recorded on {run.record.get("device")}.\n{got}\n{want}')
             shown = '' if args.quiet else f', checkpoint role {got["tie_split_accuracy_pct"]:.2f}%'
             print(f'{path}: OK, {run.label}{" (study.py run)" if run.legacy else ""}{shown}')
+    elif args.command == 'analyze':
+        from .analyze import run as analyze
+        e = analyze(args.out, args.runs, args.smoke, **where)['ensemble']
+        shown = lambda x, unit='%': 'n/a' if x is None else f'{x:.2f}{unit}'
+        print(f'{args.out}: select rows, ensemble {shown(e["accuracy"])}, members {shown(e["mean_member"])} on average and '
+              f'{shown(e["best_member"])} at best, agreement {shown(e["mean_agreement"])}, '
+              f'error correlation {shown(e["mean_error_correlation"], "")}')
     elif args.command == 'select':
         names = [n for s in args.selectors
                  for n in ([f'random:seed={i}' for i in range(args.random_seeds)] if s == 'random' else [s])]
@@ -229,7 +244,7 @@ def main(argv=None):
         experiment.explore(args.experiment, **where)
         print(experiment.report([args.experiment]).to_string(index=False, float_format='%.4f'))
     elif args.command == 'report':
-        table = experiment.report(args.experiments)
+        table = (experiment.report_seeds if args.seeds else experiment.report)(args.experiments)
         print(table.to_string(index=False, float_format='%.4f'))
         if args.csv:
             table.to_csv(args.csv, index=False)

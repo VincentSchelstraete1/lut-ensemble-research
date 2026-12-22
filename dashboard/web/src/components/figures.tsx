@@ -1,10 +1,10 @@
 /** Scientific figures shared by the pages and by Reports. */
 import { useMemo } from 'react'
 import { directBaselines, groups, modelNames, pareto, strategies, strategyCurve, summarize, type Table } from '../lib/analysis'
-import { INK, lineChart, sizeChart, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
-import { count, decimal } from '../lib/format'
-import { architecture, architectureOf, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
-import type { Epoch, Hardware, Num, PruningExperiment, Run, Stage } from '../lib/types'
+import { AMOUNT, barChart, heatChart, INK, lineChart, sizeChart, SIGNED, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
+import { correlation, count, decimal } from '../lib/format'
+import { architecture, architectureOf, PAIR_MEASURES, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
+import type { Analysis, Epoch, Hardware, Num, PruningExperiment, Run, Stage } from '../lib/types'
 import { Figure, type FigureProps } from './Figure'
 
 type Extra = Partial<Pick<FigureProps, 'title' | 'note' | 'height' | 'exportSize'>>
@@ -147,3 +147,69 @@ export function Tradeoff({ items, metric, log, limit, ...extra }: { items: Hardw
   return <Figure name={`accuracy-${metric.key}`} title={`Accuracy against ${metric.label === 'LUTs' ? 'LUTs' : metric.label.toLowerCase()}`} smoke={items.some(h => h.smoke)} option={option} table={table} height={400} {...extra} />
 }
 
+
+/* ---- One analyzed ensemble. All on selection rows. ---- */
+
+type Analyzed = { analysis: Analysis } & Extra
+const memberNames = (a: Analysis) => a.pool.map((_, i) => `#${i}`)
+
+export function MemberAccuracy({ analysis: a, ...extra }: Analyzed) {
+  const { option, table } = useMemo(() => {
+    const kinds = [...new Set(a.pool.map(m => m.architecture))]
+    const groups = kinds.map(k => ({ name: architecture(k).label, color: architecture(k).color, values: a.members.map((m, i) => (a.pool[i].architecture === k ? m.accuracy : null)) }))
+    const table: Table = {
+      columns: ['Member', 'Architecture', 'Accuracy alone (%)', 'Loss alone', 'Tied rows (%)'],
+      rows: [...a.members.map((m, i) => [`#${i}`, architecture(a.pool[i].architecture).label, m.accuracy, m.loss, m.tied_rows]), ['All together', null, a.ensemble.accuracy, a.ensemble.loss, null]],
+    }
+    return { option: barChart({ names: a.pool.map((_, i) => (a.pool.length > 10 ? `${i}` : `#${i}`)), groups, x: 'Member', y: 'Accuracy alone (%)', format: v => `${v}%`, reference: { y: a.ensemble.accuracy, label: `all together ${a.ensemble.accuracy.toFixed(1)}%` } }), table }
+  }, [a])
+  return <Figure name={`members-${a.folder}`} title="Accuracy of each member" smoke={a.smoke} option={option} table={table} {...extra} />
+}
+
+export function PairTable({ analysis: a, measure, ...extra }: Analyzed & { measure: (typeof PAIR_MEASURES)[number]['key'] }) {
+  const { option, table, title } = useMemo(() => {
+    const m = PAIR_MEASURES.find(x => x.key === measure)!, names = memberNames(a), signed = measure === 'error_correlation'
+    const values = a.pairs[measure].map((row, i) => row.map((v, j) => (i === j ? null : v)))   // a member compared with itself says nothing
+    const known = values.flat().filter((v): v is number => v !== null)
+    const show = (v: number) => (signed ? correlation(v, a.pool.length > 10) : v.toFixed(a.pool.length > 10 ? 0 : 1))
+    return {
+      title: { agreement: 'Agreement between members', error_correlation: 'Correlation of errors', rescue: 'What another member adds' }[measure],
+      option: heatChart({
+        rows: names, columns: names, values, short: show, x: measure === 'rescue' ? 'Member that adds' : 'Member', y: measure === 'rescue' ? 'To member' : 'Member',
+        // Correlations use the whole fixed scale, so pages can be compared. Amounts start at zero.
+        colors: signed ? SIGNED : AMOUNT, low: signed ? -1 : 0, high: signed ? 1 : measure === 'agreement' ? 100 : Math.max(1, ...known),
+        tip: (i, j, v) => ({ title: `Members ${names[i]} and ${names[j]}`, value: `${signed ? v.toFixed(3) : v.toFixed(2)}${m.unit}`, label: measure === 'rescue' ? `${names[j]} is right where ${names[i]} is not` : m.label.toLowerCase() }),
+      }),
+      table: { columns: ['Member', ...names], rows: values.map((row, i) => [names[i], ...row]) } as Table,
+    }
+  }, [a, measure])
+  return <Figure name={`pairs-${measure.replace('_', '-')}-${a.folder}`} title={title} smoke={a.smoke} option={option} table={table} {...extra} />
+}
+
+export function RecallByClass({ analysis: a, ...extra }: Analyzed) {
+  const { option, table } = useMemo(() => {
+    const rows = ['All', ...memberNames(a)], values = [a.ensemble.recall, ...a.members.map(m => m.recall)]
+    return {
+      option: heatChart({
+        rows, columns: a.classes, values, x: 'True class', y: 'Member', colors: AMOUNT, low: 0, high: 100, short: v => v.toFixed(a.pool.length > 10 ? 0 : 1),
+        tip: (i, j, v) => ({ title: i ? `Member ${rows[i]}` : 'All together', value: `${v.toFixed(2)}%`, label: `of class ${a.classes[j]} recognized` }),
+      }),
+      table: { columns: ['Member', ...a.classes.map(c => `${c} (%)`)], rows: values.map((v, i) => [rows[i], ...v]) } as Table,
+    }
+  }, [a])
+  return <Figure name={`classes-${a.folder}`} title="Accuracy per class" smoke={a.smoke} option={option} table={table} {...extra} />
+}
+
+export function Confusion({ analysis: a, member, ...extra }: Analyzed & { member: number | null }) {
+  const { option, table } = useMemo(() => {
+    const values = member === null ? a.ensemble.confusion : a.members[member].confusion
+    return {
+      option: heatChart({
+        rows: a.classes, columns: a.classes, values, x: 'Predicted class', y: 'True class', colors: AMOUNT, low: 0, high: 100, short: v => v.toFixed(1),
+        tip: (i, j, v) => ({ title: `True class ${a.classes[i]}`, value: `${v.toFixed(2)}%`, label: i === j ? 'recognized' : `taken for ${a.classes[j]}` }),
+      }),
+      table: { columns: ['True class', ...a.classes.map(c => `as ${c} (%)`)], rows: values.map((v, i) => [a.classes[i], ...v]) } as Table,
+    }
+  }, [a, member])
+  return <Figure name={`confusion-${member === null ? 'all' : member}-${a.folder}`} title={member === null ? 'Confusion of all members together' : `Confusion of member #${member}`} smoke={a.smoke} option={option} table={table} {...extra} />
+}

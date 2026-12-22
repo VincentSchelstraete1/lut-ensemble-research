@@ -64,7 +64,10 @@ before this feature, cannot be resumed.
 `N=1` keeps the shared input and output layers. The plain network without them is
 `--members 1 --layout single`.
 
-## 3. Prune
+## 3. Look at the members, then prune
+
+`lutens analyze RUN --out runs/analysis/NAME` shows how members differ, on `select` rows. See
+[ANALYSIS.md](ANALYSIS.md).
 
 `select` freezes its choices. `explore` measures them once, on other rows. Finish every `select` you
 plan to compare before the first `explore`.
@@ -84,6 +87,7 @@ lutens report runs/experiments/* --csv runs/experiments.csv
 - **Main control.** Compare a pruned ensemble with a directly trained small one, at equal cost. The
   directly trained one is the `unpruned` row of its own `select`, for example of the N=4 run.
 - `random` averages 32 random subsets.
+- `lutens report ... --seeds` pairs strategies with their controls over training seeds.
 - `exhaustive` tries every subset. It is refused when there are too many.
 - Every accuracy here is a development result. `reserve` and `final_test` cannot be read.
 
