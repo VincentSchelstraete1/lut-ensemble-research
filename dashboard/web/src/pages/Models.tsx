@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { DataTable, type Column } from '../components/DataTable'
 import { BySize, CURVES, LearningCurves, type CurveKey } from '../components/figures'
+import { SeedTable } from '../components/SeedTable'
 import { ArchitectureTag, Empty, Glyph, Page, Panel, RoleTag, Segmented, Select } from '../components/ui'
-import { cohorts, groups, independent, summarize, type Group } from '../lib/analysis'
+import { cohorts, groups, independent, modelNames, summarize, type Group } from '../lib/analysis'
 import { useCurves, useLab } from '../lib/data'
 import { count, decimal, duration } from '../lib/format'
 import { architecture, ARCHITECTURES, RUN_METRICS } from '../lib/registry'
@@ -38,6 +39,8 @@ export function Models() {
   const { used, repeats, unfinished } = useMemo(() => independent(cohort?.runs ?? []), [cohort])
   const withCurves = useMemo(() => cohort?.runs.filter(r => r.status !== 'complete' || used.includes(r)) ?? [], [cohort, used])
   const { curves } = useCurves(withCurves)
+  const names = useMemo(() => modelNames(cohort?.runs ?? []), [cohort])
+  const steps = (index.seeds.sizes[cohort?.key ?? '']?.comparisons ?? []).map(c => ({ ...c, name: `${names.get(c.group.slice(c.group.lastIndexOf('|') + 1)) ?? c.group}: ${c.members} − ${c.against} member${c.against > 1 ? 's' : ''}` }))
   const absent = Object.entries(ARCHITECTURES).filter(([key]) => !used.some(r => r.architectures.includes(key))).map(([, a]) => a.label)
   const lead = 'Each group holds runs with the same rows and budget. Runs from different groups are never put in one chart.'
   if (!cohort) return <Page title="Model comparison" lead={lead}><Empty title="No full-length runs yet"><p>Results appear here as soon as a run finishes.</p></Empty></Page>
@@ -63,6 +66,7 @@ export function Models() {
           <DataTable label="Results by model and size" columns={groupColumns(hardware)} items={groups(used)} id={g => `${g.variant}${g.members}`} initial={{ key: 'model', descending: false }} />
           {used.some(r => r.members) && !groups(used).some(g => g.runs.length > 1) && <p className="note" style={{ marginTop: 10 }}>A standard deviation needs at least two seeds.</p>}
         </Panel>}
+        {steps.length > 0 && <Panel title="Does a larger ensemble help?" note={<><RoleTag role="validation" /> Each size against the next smaller one, paired by training seed.</>}><SeedTable label="Comparisons of ensemble sizes" rows={steps} /></Panel>}
         <Panel title="Archived by the original authors" note={<><RoleTag role="authors" /> For orientation only. Their test split, longer training and other checkpoint rule make these not comparable.</>}>
           <div className="table-wrap"><table aria-label="Archived scores">
             <thead><tr><th>Architecture</th><th>Model</th>{archiveSizes(index.archive).map(s => <th key={s} className="num">n={s}</th>)}</tr></thead>

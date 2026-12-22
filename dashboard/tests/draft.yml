@@ -1,0 +1,7 @@
+question: "Is it: yes or no? # \"really\""
+hypothesis: "- it's\n  two lines: é"
+out: runs/awkward-text
+configs: [configs/neuralut/xs.yml, configs/logicnets/s.yml]
+members: [1, 4, 8]
+seeds: [1101, 1102]
+epochs: 100

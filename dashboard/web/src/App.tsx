@@ -3,11 +3,13 @@ import { Shell } from './components/Shell'
 import { Empty, Page } from './components/ui'
 import { LabProvider } from './lib/data'
 import { Aggregation } from './pages/Aggregation'
+import { Ensembles } from './pages/Ensembles'
 import { Experiment } from './pages/Experiment'
 import { Experiments } from './pages/Experiments'
 import { HardwarePage } from './pages/Hardware'
 import { Models } from './pages/Models'
 import { Overview } from './pages/Overview'
+import { Planner } from './pages/Planner'
 import { Pruning } from './pages/Pruning'
 import { Reports } from './pages/Reports'
 
@@ -26,6 +28,8 @@ export function App() {
           <Route path="experiments" element={<Experiments />} />
           <Route path="experiments/:id" element={<Experiment />} />
           <Route path="models" element={<Models />} />
+          <Route path="planner" element={<Planner />} />
+          <Route path="ensembles" element={<Ensembles />} />
           <Route path="pruning" element={<Pruning />} />
           <Route path="aggregation" element={<Aggregation />} />
           <Route path="hardware" element={<HardwarePage />} />

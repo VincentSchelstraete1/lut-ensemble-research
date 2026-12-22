@@ -1,0 +1,7 @@
+# The same runs on a CPU and on a GPU, to compare their accuracy. About 3.5 hours on the CPU.
+# Run it twice, with --out runs/device-check/cpu and --out runs/device-check/cuda.
+out: runs/device-check
+configs: [configs/neuralut/xs.yml, configs/logicnets/s.yml, configs/polylut/xxs.yml]
+members: [1, 4]
+seeds: [1101, 1102, 1103]
+epochs: 100

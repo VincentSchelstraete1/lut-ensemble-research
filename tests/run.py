@@ -11,7 +11,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SLOW_FIRST = ('PhysicalPruning', 'Device', 'Tables', 'HybridOriginals', 'StudyRegression')
+SLOW_FIRST = ('RtlLargeBaseline', 'RtlSmallBaselines', 'PhysicalPruning', 'Device', 'Tables', 'HybridOriginals', 'StudyRegression',
+              'ResumeNeuraLUT', 'QueueInterrupted')
 
 
 def run(name):
@@ -27,7 +28,7 @@ def main():
     parser.add_argument('-k', default='', help='only classes whose name contains this')
     args = parser.parse_args()
     names = [f'{p.stem}.{c}' for p in sorted(HERE.glob('test_*.py'))
-             for c in re.findall(r'^class (\w+)\((?:.*TestCase|Workspace)\):', p.read_text(), re.M)]
+             for c in re.findall(r'^class (\w+)\(.*(?:TestCase|Workspace)\):', p.read_text(), re.M)]
     names = [n for n in names if args.k in n and not n.endswith('.Workspace')]
     names.sort(key=lambda n: n.split('.')[1] not in SLOW_FIRST)   # shorter total time
     failed = total = 0

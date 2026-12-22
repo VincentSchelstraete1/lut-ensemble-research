@@ -4,6 +4,7 @@ from pathlib import Path
 
 HARDWARE_KEYS = ('luts', 'flip_flops', 'dsps', 'brams', 'latency_cycles', 'latency_ns', 'fmax_mhz',
                  'throughput_per_s')
+HARDWARE_DETAILS = dict(components={}, component_flip_flops={}, member_costs=[], excludes=[], notes=[], verified=False, method=None)
 STAGES = ('estimated', 'synthesized', 'placed_and_routed')
 
 
@@ -12,10 +13,27 @@ def hardware_report(reader, path, report_id, source):
     r = reader.json(path)
     if not isinstance(r, dict) or r.get('stage') not in STAGES:
         return None
+    members = r.get('members') or []
     return dict({k: r.get(k) for k in HARDWARE_KEYS}, id=report_id, source=source, file=str(path), stage=r['stage'],
                 scope=r.get('scope'), method=r.get('source'), part=r.get('part'),
                 clock_period_ns=r.get('clock_period_ns'), components=r.get('components') or {},
-                verified=bool(r.get('functionally_verified')), notes=r.get('notes') or [])
+                component_flip_flops=r.get('component_flip_flops') or {},
+                member_costs=[{k: m.get(k) for k in ('position', 'architecture', 'luts', 'flip_flops')} for m in members],
+                excludes=r.get('excludes') or [], verified=bool(r.get('functionally_verified')), notes=r.get('notes') or [],
+                circuit=r.get('circuit') or None)
+
+
+def exported_circuit(reader, path, report_id, source):
+    """The estimate of a design written by `lutens export`, whose circuit.json says what it is."""
+    c = reader.json(path)
+    if not isinstance(c, dict) or c.get('kind') != 'lutens-circuit':
+        return None
+    h = hardware_report(reader, path.parent / 'cost.json', report_id, source)
+    if h:
+        h['circuit'] = dict(checkpoint_sha256=c['run']['sha256'], label=c['run']['label'], smoke=c['smoke'],
+                            archived=bool(c['run'].get('archived')), trained_members=c['trained_members'],
+                            kept_members=c['kept_members'], architectures=[m['architecture'] for m in c['members']])
+    return h
 
 
 def plan(reader, path, source, root_id, runs):

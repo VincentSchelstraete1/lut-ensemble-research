@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 READABLE = {'run.json', 'epochs.jsonl', 'selection.json', 'selection.sha256', 'exploration.json', 'plan.json',
-            'recipe.json', 'manifest.json'}
+            'recipe.json', 'manifest.json', 'analysis.json', 'circuit.json', 'cost.json'}
 HARDWARE_FOLDER = 'hardware'   # <runs>/hardware/*.json, or hardware*.json inside a run directory
 MAX_DEPTH = 4
 

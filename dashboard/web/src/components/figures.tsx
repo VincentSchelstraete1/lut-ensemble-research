@@ -1,10 +1,10 @@
 /** Scientific figures shared by the pages and by Reports. */
 import { useMemo } from 'react'
-import { directBaselines, groups, modelNames, pareto, strategies, strategyCurve, summarize, type Table } from '../lib/analysis'
-import { INK, lineChart, sizeChart, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
-import { count, decimal } from '../lib/format'
-import { architecture, architectureOf, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
-import type { Epoch, Hardware, Num, PruningExperiment, Run, Stage } from '../lib/types'
+import { addsUp, directLine, fineTuned, frontiers, groups, modelNames, strategies, strategyCurve, summarize, tunedName, type Resource, type Split, type Table } from '../lib/analysis'
+import { AMOUNT, barChart, heatChart, INK, lineChart, sizeChart, SIGNED, stackChart, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
+import { correlation, count, decimal } from '../lib/format'
+import { architecture, architectureOf, PAIR_MEASURES, partLabel, PARTS, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
+import type { Analysis, Epoch, Hardware, Num, PruningExperiment, Run, Stage } from '../lib/types'
 import { Figure, type FigureProps } from './Figure'
 
 type Extra = Partial<Pick<FigureProps, 'title' | 'note' | 'height' | 'exportSize'>>
@@ -95,32 +95,40 @@ export function RunCurve({ run, epochs, kind, ...extra }: { run: Run; epochs: Ep
 }
 
 /** Accuracy against the number of kept members, per strategy, with directly trained ensembles beside it. */
-export function PruningCurve({ experiment, all, role, ...extra }: {
-  experiment: PruningExperiment; all: PruningExperiment[]; role: 'explore' | 'select'
+export function PruningCurve({ experiment, all, runs, role, ...extra }: {
+  experiment: PruningExperiment; all: PruningExperiment[]; runs: Run[]; role: 'explore' | 'select'
 } & Extra) {
   const { option, table } = useMemo(() => {
     const get = (r: { explore: { accuracy: Num } | null; select: { accuracy: Num } | null }) => r[role]?.accuracy ?? null
     const full = experiment.results.find(r => r.selector === 'unpruned')
     const end = full && get(full) !== null ? [{ keep: full.keep, value: get(full)!, low: get(full)!, high: get(full)!, n: 1 }] : []
-    const direct = role === 'explore' ? directBaselines(experiment, all).filter(b => b.accuracy !== null) : []
+    const { dots: direct, line } = role === 'explore' ? directLine(experiment, all) : { dots: [], line: [] }
     const curves = strategies(experiment).map(s => ({ s, points: [...strategyCurve(experiment, s, get), ...end] }))
     const series: DotSeries[] = curves.map(({ s, points }) => ({
       name: selector(s).label, color: selector(s).color, symbol: selector(s).symbol, dashed: selector(s).dashed, dots: [], hideDots: true,
       trend: points.map(p => ({ x: p.keep, y: p.value, low: p.n > 1 ? p.low : null, high: p.n > 1 ? p.high : null })),
     }))
-    if (direct.length) series.push({ name: 'Trained directly', color: INK, symbol: 'diamond', dots: direct.map(b => ({ x: b.keep, y: b.accuracy!, label: b.label, detail: 'trained at this size' })) })
-    const sizes = [...new Set([...curves.flatMap(c => c.points.map(p => p.keep)), ...direct.map(b => b.keep)])].sort((a, b) => a - b)
+    if (direct.length) series.push({ name: 'Trained directly', color: INK, symbol: 'diamond', trend: line.map(t => ({ x: t.keep, y: t.mean, low: null, high: null })), dots: direct.map(b => ({ x: b.keep, y: b.accuracy!, label: b.label, detail: 'trained at this size' })) })
+    const tuned = role === 'explore' ? fineTuned(experiment, all, runs).filter(t => t.accuracy !== null) : []
+    const named = tuned.map(t => ({ ...t, name: tunedName(t, selector(t.selector).label, tuned) }))
+    for (const name of [...new Set(named.map(t => t.name))]) {
+      const own = named.filter(t => t.name === name), look = own[0].control ? { color: INK, symbol: 'diamond' } : selector(own[0].selector)
+      series.push({ name, color: look.color, symbol: look.symbol, fill: 'hollow', dots: own.map(t => ({ x: t.keep, y: t.accuracy!, label: t.label, detail: 'after fine-tuning' })) })
+    }
+    const sizes = [...new Set([...curves.flatMap(c => c.points.map(p => p.keep)), ...direct.map(b => b.keep), ...named.map(t => t.keep)])].sort((a, b) => a - b)
     const table: Table = {
       columns: ['Strategy', 'Kept', 'Accuracy (%)', 'Lowest', 'Highest', 'Choices'],
-      rows: [...curves.flatMap(({ s, points }) => points.map(p => [selector(s).label, p.keep, p.value, p.low, p.high, p.n])), ...direct.map(b => ['Trained directly', b.keep, b.accuracy, b.accuracy, b.accuracy, 1])],
+      rows: [...curves.flatMap(({ s, points }) => points.map(p => [selector(s).label, p.keep, p.value, p.low, p.high, p.n])), ...direct.map(b => ['Trained directly', b.keep, b.accuracy, b.accuracy, b.accuracy, 1]), ...named.map(t => [t.name, t.keep, t.accuracy, t.accuracy, t.accuracy, 1])],
     }
     return { option: sizeChart({ series, sizes, x: 'Members kept', y: 'Accuracy (%)', format: v => `${Number(v.toFixed(2))}%`, range: 'lowest to highest' }), table }
-  }, [experiment, all, role])
+  }, [experiment, all, runs, role])
   return <Figure name={`pruning-${experiment.folder}`} title="Accuracy by members kept" smoke={experiment.smoke} option={option} table={table} {...extra} />
 }
 
 /** Accuracy against one resource. Frontiers are drawn per stage, because estimates and tool results differ in kind. */
-export function Tradeoff({ items, metric, log, limit, ...extra }: { items: Hardware[]; metric: Metric<Hardware>; log: boolean; limit: Num } & Extra) {
+const KINDS = { same: { label: 'one architecture', color: INK }, mixed: { label: 'mixed', color: architecture('Mixed').color } }
+
+export function Tradeoff({ items, metric, log, limit, split = 'stage', ...extra }: { items: Hardware[]; metric: Metric<Hardware>; log: boolean; limit: Num; split?: Split } & Extra) {
   const { option, table } = useMemo(() => {
     const shown = items.filter(h => h.accuracy !== null && metric.get(h) !== null && (!log || metric.get(h)! > 0))
     const keys = [...new Set(shown.map(h => `${h.architecture ?? ''}|${h.stage}`))].sort()
@@ -131,19 +139,102 @@ export function Tradeoff({ items, metric, log, limit, ...extra }: { items: Hardw
         dots: shown.filter(h => `${h.architecture ?? ''}|${h.stage}` === k).map(h => ({ x: metric.get(h)!, y: h.accuracy!, label: h.label, detail: `accuracy, ${h.accuracy_role} rows` })),
       }
     })
-    const stages = [...new Set(shown.map(h => h.stage))]
-    const best = new Set<string>()
-    const frontier = stages.map(s => {
-      const line = pareto(shown.filter(h => h.stage === s), metric)
-      line.forEach(h => best.add(h.id))
-      return { name: `Pareto, ${STAGES[s].label.toLowerCase()}`, points: line.map(h => [metric.get(h)!, h.accuracy!] as [number, number]) }
+    const lines = frontiers(shown, metric, split), best = new Set(lines.flatMap(l => l.line.map(h => h.id)))
+    const frontier = lines.map(({ stage, key, line }) => {
+      const mixed = key.includes('+'), who = split === 'stage' ? null : split === 'kind' ? KINDS[key as 'same' | 'mixed'] : { label: mixed ? key.split('+').map(k => architecture(k).label).join(' + ') : architecture(key).label, color: architecture(mixed ? 'Mixed' : key).color }
+      return {
+        name: `Frontier, ${who ? `${who.label}, ` : ''}${STAGES[stage].label.toLowerCase()}`, color: who?.color, dashed: stage === 'estimated' && lines.some(l => l.stage !== 'estimated'),
+        points: line.map(h => [metric.get(h)!, h.accuracy!] as [number, number]),
+      }
     })
     const table: Table = {
       columns: ['Circuit', 'Stage', metric.axis, 'Accuracy (%)', 'Accuracy rows', 'On frontier'],
       rows: shown.map(h => [h.label, STAGES[h.stage].label, metric.get(h), h.accuracy, h.accuracy_role, best.has(h.id) ? 'yes' : 'no']),
     }
     return { option: tradeoffChart({ series, frontier, x: metric.axis, y: 'Accuracy (%)', log, limit, formatX: v => (metric.key === 'latency_ns' ? decimal(v, 2) : count(v)), formatY: v => `${Number(v.toFixed(2))}%` }), table }
-  }, [items, metric, log, limit])
-  return <Figure name={`accuracy-${metric.key}`} title={`Accuracy against ${metric.label === 'LUTs' ? 'LUTs' : metric.label.toLowerCase()}`} smoke={items.some(h => h.smoke)} option={option} table={table} height={400} {...extra} />
+  }, [items, metric, log, limit, split])
+  return <Figure name={`accuracy-${metric.key}`} title={`Accuracy against ${{ luts: 'LUTs', dsps: 'DSPs', brams: 'BRAMs', fmax_mhz: 'Fmax', latency_cycles: 'latency in clocks' }[metric.key] ?? metric.label.toLowerCase()}`} smoke={items.some(h => h.smoke)} option={option} table={table} height={400} {...extra} />
 }
 
+/** Where the resources of complete circuits go. Takes only circuits whose parts add up. */
+export function CostParts({ items, resource, ...extra }: { items: Hardware[]; resource: Resource } & Extra) {
+  const { option, table } = useMemo(() => {
+    // Runs with other budgets can share a label. Their folder tells them apart.
+    const names = items.map(h => (h.run && items.some(o => o !== h && o.label === h.label) ? `${h.label}, ${h.run.split('~').slice(1).join('/')}` : h.label))
+    const parts = items.map(h => new Map(addsUp(h, resource)!)), used = [...new Set(parts.flatMap(p => [...p.keys()]))]
+    const order = Object.keys(PARTS), at = (k: string) => (order.indexOf(k) + 1 || order.length + 1)
+    const keys = used.sort((a, b) => at(a) - at(b)), unit = resource === 'luts' ? 'LUTs' : 'Flip-flops'
+    const table: Table = {
+      columns: ['Circuit', `Complete circuit (${unit})`, ...keys.map(partLabel), 'Combiner share (%)'],
+      rows: items.map((h, i) => [names[i], h[resource], ...keys.map(k => parts[i].get(k) ?? null), h[resource] ? (100 * (parts[i].get('combiner') ?? 0)) / h[resource]! : null]),
+    }
+    return { option: stackChart({ names, x: unit, parts: keys.map(k => ({ name: partLabel(k), color: PARTS[k]?.color ?? TRAIN, values: parts.map(p => p.get(k) ?? 0) })) }), table }
+  }, [items, resource])
+  return <Figure name={`parts-${resource}`} title={`Where the ${resource === 'luts' ? 'LUTs' : 'flip-flops'} go`} smoke={items.some(h => h.smoke)} option={option} table={table} height={96 + 34 * items.length} exportSize={[680, 110 + 34 * items.length]} {...extra} />
+}
+
+/* ---- One analyzed ensemble. All on selection rows. ---- */
+
+type Analyzed = { analysis: Analysis } & Extra
+const memberNames = (a: Analysis) => a.pool.map((_, i) => `#${i}`)
+
+export function MemberAccuracy({ analysis: a, ...extra }: Analyzed) {
+  const { option, table } = useMemo(() => {
+    const kinds = [...new Set(a.pool.map(m => m.architecture))]
+    const groups = kinds.map(k => ({ name: architecture(k).label, color: architecture(k).color, values: a.members.map((m, i) => (a.pool[i].architecture === k ? m.accuracy : null)) }))
+    const table: Table = {
+      columns: ['Member', 'Architecture', 'Accuracy alone (%)', 'Loss alone', 'Tied rows (%)'],
+      rows: [...a.members.map((m, i) => [`#${i}`, architecture(a.pool[i].architecture).label, m.accuracy, m.loss, m.tied_rows]), ['All together', null, a.ensemble.accuracy, a.ensemble.loss, null]],
+    }
+    return { option: barChart({ names: a.pool.map((_, i) => (a.pool.length > 10 ? `${i}` : `#${i}`)), groups, x: 'Member', y: 'Accuracy alone (%)', format: v => `${v}%`, reference: { y: a.ensemble.accuracy, label: `all together ${a.ensemble.accuracy.toFixed(1)}%` } }), table }
+  }, [a])
+  return <Figure name={`members-${a.folder}`} title="Accuracy of each member" smoke={a.smoke} option={option} table={table} {...extra} />
+}
+
+export function PairTable({ analysis: a, measure, ...extra }: Analyzed & { measure: (typeof PAIR_MEASURES)[number]['key'] }) {
+  const { option, table, title } = useMemo(() => {
+    const m = PAIR_MEASURES.find(x => x.key === measure)!, names = memberNames(a), signed = measure === 'error_correlation'
+    const values = a.pairs[measure].map((row, i) => row.map((v, j) => (i === j ? null : v)))   // a member compared with itself says nothing
+    const known = values.flat().filter((v): v is number => v !== null)
+    const show = (v: number) => (signed ? correlation(v, a.pool.length > 10) : v.toFixed(a.pool.length > 10 ? 0 : 1))
+    return {
+      title: { agreement: 'Agreement between members', error_correlation: 'Correlation of errors', rescue: 'What another member adds' }[measure],
+      option: heatChart({
+        rows: names, columns: names, values, short: show, x: measure === 'rescue' ? 'Member that adds' : 'Member', y: measure === 'rescue' ? 'To member' : 'Member',
+        // Correlations use the whole fixed scale, so pages can be compared. Amounts start at zero.
+        colors: signed ? SIGNED : AMOUNT, low: signed ? -1 : 0, high: signed ? 1 : measure === 'agreement' ? 100 : Math.max(1, ...known),
+        tip: (i, j, v) => ({ title: `Members ${names[i]} and ${names[j]}`, value: `${signed ? v.toFixed(3) : v.toFixed(2)}${m.unit}`, label: measure === 'rescue' ? `${names[j]} is right where ${names[i]} is not` : m.label.toLowerCase() }),
+      }),
+      table: { columns: ['Member', ...names], rows: values.map((row, i) => [names[i], ...row]) } as Table,
+    }
+  }, [a, measure])
+  return <Figure name={`pairs-${measure.replace('_', '-')}-${a.folder}`} title={title} smoke={a.smoke} option={option} table={table} {...extra} />
+}
+
+export function RecallByClass({ analysis: a, ...extra }: Analyzed) {
+  const { option, table } = useMemo(() => {
+    const rows = ['All', ...memberNames(a)], values = [a.ensemble.recall, ...a.members.map(m => m.recall)]
+    return {
+      option: heatChart({
+        rows, columns: a.classes, values, x: 'True class', y: 'Member', colors: AMOUNT, low: 0, high: 100, short: v => v.toFixed(a.pool.length > 10 ? 0 : 1),
+        tip: (i, j, v) => ({ title: i ? `Member ${rows[i]}` : 'All together', value: `${v.toFixed(2)}%`, label: `of class ${a.classes[j]} recognized` }),
+      }),
+      table: { columns: ['Member', ...a.classes.map(c => `${c} (%)`)], rows: values.map((v, i) => [rows[i], ...v]) } as Table,
+    }
+  }, [a])
+  return <Figure name={`classes-${a.folder}`} title="Accuracy per class" smoke={a.smoke} option={option} table={table} {...extra} />
+}
+
+export function Confusion({ analysis: a, member, ...extra }: Analyzed & { member: number | null }) {
+  const { option, table } = useMemo(() => {
+    const values = member === null ? a.ensemble.confusion : a.members[member].confusion
+    return {
+      option: heatChart({
+        rows: a.classes, columns: a.classes, values, x: 'Predicted class', y: 'True class', colors: AMOUNT, low: 0, high: 100, short: v => v.toFixed(1),
+        tip: (i, j, v) => ({ title: `True class ${a.classes[i]}`, value: `${v.toFixed(2)}%`, label: i === j ? 'recognized' : `taken for ${a.classes[j]}` }),
+      }),
+      table: { columns: ['True class', ...a.classes.map(c => `as ${c} (%)`)], rows: values.map((v, i) => [a.classes[i], ...v]) } as Table,
+    }
+  }, [a, member])
+  return <Figure name={`confusion-${member === null ? 'all' : member}-${a.folder}`} title={member === null ? 'Confusion of all members together' : `Confusion of member #${member}`} smoke={a.smoke} option={option} table={table} {...extra} />
+}

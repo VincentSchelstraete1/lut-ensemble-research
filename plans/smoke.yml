@@ -1,0 +1,6 @@
+# About a minute on a CPU. Tries the queue and all three architectures on a small part of the data.
+out: runs/smoke-queue
+configs: [configs/neuralut/xs.yml, configs/logicnets/s.yml, configs/polylut/xxs.yml]
+members: [1, 2]
+seeds: [1101]
+smoke: true

@@ -1,5 +1,5 @@
 /** Pure functions behind the pages. They summarize saved numbers and never invent one. */
-import type { Hardware, Index, Num, PruningExperiment, PruningResult, Run } from './types'
+import type { Analysis, Hardware, Index, Num, PruningExperiment, PruningResult, Run, Stage } from './types'
 import type { Metric } from './registry'
 import { count } from './format'
 
@@ -149,6 +149,53 @@ export function directBaselines(p: PruningExperiment, all: PruningExperiment[]) 
     .filter((b, i, list) => list.findIndex(x => x.label === b.label && x.accuracy === b.accuracy) === i)
 }
 
+/** The directly trained ensembles of every size, this one included, and the mean over their seeds. */
+export function directLine(p: PruningExperiment, all: PruningExperiment[]) {
+  const others = directBaselines(p, all), own = p.results.find(r => r.selector === 'unpruned')?.explore
+  const dots = own && others.length && p.checkpoints.length === 1
+    ? [...others, { keep: p.pool.length, accuracy: own.accuracy, loss: own.loss, label: p.labels[0], experiment: p.id }] : others
+  const found = dots.filter(d => d.accuracy !== null)
+  const line = [...new Set(found.map(d => d.keep))].sort((a, b) => a - b)
+    .map(keep => ({ keep, mean: summarize(found.filter(d => d.keep === keep).map(d => d.accuracy))!.mean }))
+  return { dots: found, line }
+}
+
+export interface Tuned { selector: string; control: boolean; keep: number; epochs: number; rate: number; accuracy: Num; loss: Num; label: string }
+/**
+ * Fine-tuned ensembles that belong beside this experiment, scored on the same explore rows: members kept from this
+ * very checkpoint, and as control whole ensembles of the same model that got extra epochs too.
+ */
+export function fineTuned(p: PruningExperiment, all: PruningExperiment[], runs: Run[]): Tuned[] {
+  if (p.checkpoints.length !== 1 || p.explore_rows === null) return []
+  const models = new Set(p.pool.map(m => m.model))
+  const whole = new Set(all.filter(o => o.checkpoints.length === 1 && o.pool.length <= p.pool.length && o.pool.every(m => models.has(m.model))).map(o => o.checkpoints[0]))
+  return all.flatMap(o => {
+    const run = runs.find(r => r.id === o.runs[0]), start = run?.start, full = o.results.find(r => r.selector === 'unpruned')?.explore
+    if (!run || !start || !full || o.withheld || o.runs.length !== 1 || o.smoke !== p.smoke || o.combiner !== p.combiner || o.protocol !== p.protocol || o.explore_rows !== p.explore_rows) return []
+    const control = start.kept_members.length === start.trained_members
+    if (control ? !whole.has(start.checkpoint_sha256) : start.checkpoint_sha256 !== p.checkpoints[0]) return []
+    return [{ selector: start.selector.split(':')[0], control, keep: o.pool.length, epochs: Number(run.training.epochs), rate: Number(run.training.learning_rate), accuracy: full.accuracy, loss: full.loss, label: start.label }]
+  })
+}
+/** The learning rate is named only where several were tried. */
+export const tunedName = (t: Tuned, method: string, all: Tuned[]) =>
+  `${t.control ? 'Trained directly' : method} + ${t.epochs} epochs${new Set(all.map(x => x.rate)).size > 1 ? `, rate ${t.rate}` : ''}`
+
+/** The same checkpoints in the same order, so member numbers mean the same thing. */
+export const sameMembers = (p: PruningExperiment, a: Analysis) =>
+  !p.withheld && p.smoke === a.smoke && p.pool.length === a.pool.length && p.checkpoints.join() === a.checkpoints.join()
+
+/** One line per size, largest first. Of several random choices the first seed is shown. */
+export function selectionPath(p: PruningExperiment, method: string): PruningResult[] {
+  const own = p.results.filter(r => r.selector === method), first = own[0]?.seed ?? null
+  return [...p.results.filter(r => r.selector === 'unpruned'), ...own.filter(r => r.seed === first && r.keep < p.pool.length)]
+    .sort((a, b) => b.keep - a.keep)
+}
+
+/** Accuracy kept and LUTs saved against the full ensemble, in percent. Unknown stays unknown. */
+export const retention = (accuracy: Num | undefined, full: Num | undefined) => (accuracy == null || !full ? null : 100 * accuracy / full)
+export const saving = (luts: Num | undefined, full: Num | undefined) => (luts == null || !full ? null : 100 * (1 - luts / full))
+
 /* ---- Hardware ---- */
 
 /** What the accuracy of a circuit rests on: the run's comparable group, or the explore rows of a pruning experiment. */
@@ -157,6 +204,7 @@ export function hardwareGroup(h: Hardware, index: Pick<Index, 'runs' | 'pruning'
     const p = index.pruning.find(x => x.id === h.experiment)
     return p ? { key: `explore|${p.protocol}|${p.explore_rows}|${p.smoke}`, label: `Pruned, ${count(p.explore_rows)} explore rows${p.smoke ? ', smoke' : ''}` } : null
   }
+  if (h.accuracy === null) return null   // such as a pruned circuit that was never measured
   const r = index.runs.find((x): x is Run => x.id === h.run && x.status !== 'unreadable')
   return r ? { key: r.cohort, label: `Whole runs, ${cohorts([r])[0].label}` } : null
 }
@@ -169,6 +217,63 @@ export function pareto(items: Hardware[], metric: Metric<Hardware>): Hardware[] 
     const cost = sign * metric.get(o)! - sign * metric.get(h)!, gain = o.accuracy! - h.accuracy!
     return cost <= 0 && gain >= 0 && (cost < 0 || gain > 0)
   })).sort((a, b) => metric.get(a)! - metric.get(b)!)
+}
+
+/** Whether all members share one architecture. Null when the record does not say. */
+export const kindOf = (h: Pick<Hardware, 'architectures'>): 'same' | 'mixed' | null => (h.architectures.length ? (h.architectures.length > 1 ? 'mixed' : 'same') : null)
+
+/** What gets its own frontier. Stages always do, because an estimate cannot beat a measurement. */
+export type Split = 'stage' | 'kind' | 'architecture'
+export function frontiers(items: Hardware[], metric: Metric<Hardware>, split: Split): { stage: Stage; key: string; line: Hardware[] }[] {
+  const found = new Map<string, Hardware[]>()
+  for (const h of items) {
+    const key = split === 'stage' ? '' : split === 'kind' ? kindOf(h) : h.architectures.length ? h.architectures.join('+') : null
+    if (key !== null) found.set(`${h.stage}|${key}`, [...(found.get(`${h.stage}|${key}`) ?? []), h])
+  }
+  return [...found].sort(([a], [b]) => a.localeCompare(b)).map(([k, own]) => ({ stage: k.split('|')[0] as Stage, key: k.split('|')[1], line: pareto(own, metric) }))
+}
+
+/** Whether a circuit stays within every budget. An unknown value cannot be said to fit. */
+export function fits(h: Hardware, budgets: { metric: Metric<Hardware>; limit: number }[]): boolean {
+  return budgets.every(({ metric, limit }) => { const v = metric.get(h); return v !== null && (metric.better === 'low' ? v <= limit : v >= limit) })
+}
+
+/** The most accurate circuit of each kind within the cost of every circuit on either frontier, per stage. */
+export function sameAgainstMixed(items: Hardware[], metric: Metric<Hardware>): { stage: Stage; budget: number; same: Hardware | null; mixed: Hardware | null }[] {
+  const lines = frontiers(items, metric, 'kind')
+  return [...new Set(lines.map(l => l.stage))].flatMap(stage => {
+    const own = (kind: string) => lines.find(l => l.stage === stage && l.key === kind)?.line ?? []
+    const same = own('same'), mixed = own('mixed')
+    if (!same.length || !mixed.length) return []
+    const best = (line: Hardware[], limit: number) => line.filter(h => fits(h, [{ metric, limit }])).sort((a, b) => b.accuracy! - a.accuracy!)[0] ?? null
+    const budgets = [...new Set([...same, ...mixed].map(h => metric.get(h)!))].sort((a, b) => a - b)
+    return budgets.map(budget => ({ stage, budget, same: best(same, budget), mixed: best(mixed, budget) }))
+  })
+}
+
+export type Resource = 'luts' | 'flip_flops'
+export const partsOf = (h: Hardware, resource: Resource) => (resource === 'luts' ? h.components : h.component_flip_flops)
+/** Parts that make up the whole circuit exactly, or null. Only then may they be stacked into one bar. */
+export function addsUp(h: Hardware, resource: Resource): [string, number][] | null {
+  const parts = Object.entries(partsOf(h, resource)).filter(([k]) => !k.includes('not in total')), total = h[resource]
+  if (total === null || !parts.length || parts.some(([, v]) => v === null)) return null
+  return Math.abs(parts.reduce((s, [, v]) => s + v!, 0) - total) < 0.5 ? (parts as [string, number][]) : null
+}
+
+/** One record per circuit. The same circuit can be listed once with the run and once with a pruning experiment. */
+export const eachOnce = (items: Hardware[]) => {
+  const seen = new Set<string>()
+  return items.filter(h => { const k = `${h.circuit_key ?? h.id}|${h.stage}|${h.clock_period_ns}`; return !seen.has(k) && !!seen.add(k) })
+}
+
+/** Vivado results next to the estimate for the same weights and members. */
+export function againstEstimate(items: Hardware[]): { tool: Hardware; estimate: Hardware }[] {
+  const whole = items.filter(h => h.scope === 'circuit' && h.circuit_key)
+  return whole.filter(h => h.stage !== 'estimated').flatMap(tool => {
+    const same = whole.filter(h => h.stage === 'estimated' && h.circuit_key === tool.circuit_key)
+    const estimate = same.find(h => h.flip_flops !== null) ?? same[0]
+    return estimate ? [{ tool, estimate }] : []
+  })
 }
 
 /* ---- Export ---- */

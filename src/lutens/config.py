@@ -6,11 +6,11 @@ import yaml
 from .device import ROOT
 from .models import check_spec
 from .models.ensemble import LAYOUTS, SHARED_KEYS
+from .plan import SMOKE_EPOCHS  # noqa: F401 (used by the command line)
 
 # The published optimizer and schedule, identical in all three repositories.
 RECIPE = dict(optimizer='AdamW', betas=[0.5, 0.999], schedule='CosineAnnealingWarmRestarts',
               period_epochs=100, loss='cross_entropy')
-SMOKE_EPOCHS = 20
 
 
 def read_baseline(path):

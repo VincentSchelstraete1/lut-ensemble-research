@@ -1,4 +1,6 @@
 """Pick a device, make it repeatable, and record what was actually used."""
+import csv
+import hashlib
 import os
 import platform
 import subprocess
@@ -54,5 +56,40 @@ def provenance(device):
                 versions={k: version(k) for k in ('torch', 'brevitas', 'numpy', 'pandas', 'scikit-learn')})
     if device.type == 'cuda':
         info['gpu'] = dict(name=torch.cuda.get_device_name(device), cuda=torch.version.cuda,
-                           cudnn=torch.backends.cudnn.version())
+                           cudnn=torch.backends.cudnn.version(),
+                           memory_bytes=torch.cuda.get_device_properties(device).total_memory,
+                           visible=os.environ.get('CUDA_VISIBLE_DEVICES'), **physical_gpu(device.index or 0))
     return info
+
+
+def physical_gpu(position):
+    """Which card of the machine this is, from nvidia-smi. Values are None where that is not certain."""
+    unknown = dict(index=None, uuid=None, driver=None)
+    try:
+        text = subprocess.check_output(['nvidia-smi', '--query-gpu=index,uuid,driver_version', '--format=csv,noheader'],
+                                       text=True, stderr=subprocess.DEVNULL, timeout=20)
+        cards = [dict(zip(unknown, (int(i), u.strip(), d.strip()))) for i, u, d in csv.reader(text.strip().splitlines())]
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return unknown
+    driver = dict(unknown, driver=cards[0]['driver']) if cards else unknown
+    visible = os.environ.get('CUDA_VISIBLE_DEVICES')
+    chosen = [v.strip() for v in visible.split(',')] if visible else [str(c['index']) for c in cards]
+    # CUDA numbers cards by speed unless told to follow nvidia-smi, so numbers are only safe then or with one card.
+    if len(cards) > 1 and os.environ.get('CUDA_DEVICE_ORDER') != 'PCI_BUS_ID' and not chosen[0].startswith('GPU-'):
+        return driver
+    if position < len(chosen):
+        for c in cards:
+            if chosen[position] == str(c['index']) or (chosen[position].startswith('GPU-') and c['uuid'].startswith(chosen[position])):
+                return c
+    return driver
+
+
+def training_code():
+    """One hash over the source files that decide what training computes."""
+    src = ROOT / 'src'
+    files = [*(src / 'logicnets').rglob('*.py'), *(src / 'lutens/models').rglob('*.py'),
+             *(src / 'lutens' / f'{n}.py' for n in ('config', 'data', 'device', 'metrics', 'train'))]
+    h = hashlib.sha256()
+    for f in sorted(files):
+        h.update(f'{f.relative_to(src).as_posix()}\0'.encode() + f.read_bytes() + b'\0')
+    return h.hexdigest()

@@ -51,7 +51,7 @@ export function Reports() {
           {circuits.length > 0 && <div className="panel span-6"><Tradeoff items={circuits} metric={HARDWARE_METRICS[0]} log={false} limit={null} height={300} exportSize={exportSize} note={`${caption} LUTs by stage as marked.`} /></div>}
         </> : <Panel><Empty title="No finished run in this group" /></Panel>}
         {experiment ? <div className={`panel span-${used.length && circuits.length ? 6 : 12}`}>
-          <PruningCurve experiment={experiment} all={pruning} role="explore" exportSize={exportSize} note={<>{experiment.labels.join(' + ')}, explore rows (n = {experiment.explore_rows?.toLocaleString('en-US')}). {experiment.smoke && <SmokeTag />}</>} />
+          <PruningCurve experiment={experiment} all={pruning} runs={runs} role="explore" exportSize={exportSize} note={<>{experiment.labels.join(' + ')}, explore rows (n = {experiment.explore_rows?.toLocaleString('en-US')}). {experiment.smoke && <SmokeTag />}</>} />
           {experiments.length > 1 && <Select label="Pruning experiment" value={experiment.id} onChange={setChosen} options={experiments.map(p => ({ value: p.id, label: experimentName(p) }))} />}
         </div> : <Panel span={used.length && circuits.length ? 6 : 12}><Empty title="No pruning figure yet" action={<ShowSmoke found={index.pruning.filter(p => p.smoke).length} />}><p>It appears after the first explored full-length ensemble.</p></Empty></Panel>}
         {used.length > 0 && <Panel title="Comparison table" note={caption}><DataTable label="Comparison table" columns={groupColumns(hardware)} items={groups(used)} id={g => `${g.variant}${g.members}`} /></Panel>}

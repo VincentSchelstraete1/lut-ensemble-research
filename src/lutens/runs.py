@@ -1,4 +1,4 @@
-"""Open a trained run: one of ours, or a NeuraLUT run made earlier with study.py.
+"""Open a trained run: one of ours, a NeuraLUT run made earlier with study.py, or the archived LogicNet-S.
 
 Run directories are only ever read here.
 """
@@ -8,13 +8,20 @@ from pathlib import Path
 
 import torch
 
+from .config import read_baseline
 from .data import SHA256, load, training_rows
+from .device import ROOT
 from .models import COMMON_KEYS, architecture
 from .models.ensemble import SHARED_KEYS, build
 from .train import CHECKPOINT_FORMAT, evaluate, file_hash
 
 LEGACY_TRAINING = ('epochs', 'batch_size', 'learning_rate', 'weight_decay', 'betas', 'period_epochs',
                    'aggregation', 'shuffle_seed', 'optimizer', 'schedule', 'loss')
+
+# Weights published by the LogicNets authors next to the Vivado reports of the same circuit. The file is a
+# pickle, which can run code when opened, so only this exact file is accepted.
+ARCHIVED = {'892310cee021e665484896c8b58e09dabd490eaeade041bf6f169df1e572112d':
+            dict(name='LogicNet-S', baseline='configs/logicnets/s.yml', seed=2)}
 
 
 def translate_legacy(c):
@@ -37,14 +44,20 @@ class Run:
     rows: dict            # hashes of the training and checkpoint rows
     dataset_sha256: str
     legacy: bool
+    archived: bool = False
 
     @property
     def label(self):
         c = self.config
+        if self.archived:
+            return f'Archived {c["name"]}'
         extra = '' if self.path.name == 'best.pt' else f'-{self.path.stem}'
         return f'{c["name"]}-n{len(c["specs"])}-s{c["seed"]}{extra}'
 
     def _saved(self):
+        if self.archived:   # open_run has checked the hash
+            weights = torch.load(self.path, map_location='cpu')['model_dict']
+            return dict(weights={f'network.{k}': v for k, v in weights.items()})
         # weights_only refuses arbitrary pickled code.
         saved = torch.load(self.path, map_location='cpu', weights_only=True)
         if json.loads(saved['config']) != self.record['config']:
@@ -73,6 +86,8 @@ class Run:
     def verify(self, device='cpu', data_path=None):
         """Recompute the checkpoint-role metrics recorded during training."""
         c = self.config
+        if self.archived:
+            raise ValueError(f'{self.path} comes without the rows and settings it was trained with')
         data = load(c['protocol'], ['checkpoint'], c['smoke'], data_path)['checkpoint']
         got = evaluate(self.model(device), data.x.to(device), data.y.to(device), c['training']['aggregation'])
         return got, self.recorded_checkpoint()
@@ -82,7 +97,9 @@ def open_run(path):
     """`path` is a run directory (its best.pt is used) or one checkpoint file inside it."""
     path = Path(path)
     if path.is_dir():
-        path = path / 'best.pt'
+        path = path / ('best_accuracy.pth' if (path / 'best_accuracy.pth').exists() else 'best.pt')
+    if path.suffix == '.pth':
+        return open_archived(path)
     record = json.loads((path.parent / 'run.json').read_text())
     if record['status'] != 'complete':
         raise ValueError(f'{path.parent} is {record["status"]}, not complete')
@@ -97,3 +114,14 @@ def open_run(path):
     else:
         config, rows, dataset = record['config'], record['rows'], record['dataset']['sha256']
     return Run(path, record, config, sha, rows, dataset, legacy)
+
+
+def open_archived(path):
+    """For its circuit only. It has no dataset or rows, so it can never be scored or pruned."""
+    sha = file_hash(path)
+    if sha not in ARCHIVED:
+        raise ValueError(f'{path} is not one of the archived checkpoints that lutens knows')
+    known = ARCHIVED[sha]
+    config = dict(name=known['name'], layout='single', specs=[read_baseline(ROOT / known['baseline'])['model']],
+                  seed=known['seed'], protocol='archived', smoke=False, baseline=known['baseline'], training={})
+    return Run(path, dict(status='complete'), config, sha, {}, None, legacy=False, archived=True)

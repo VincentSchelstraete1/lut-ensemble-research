@@ -14,6 +14,8 @@ TRAINING_KEYS = ('epochs', 'batch_size', 'learning_rate', 'weight_decay', 'betas
                  'optimizer', 'schedule', 'loss', 'shuffle_seed', 'snapshot_every')
 PROVENANCE_KEYS = ('commit', 'dirty', 'device', 'threads', 'platform', 'machine', 'python', 'versions', 'scaler',
                    'selection', 'gpu', 'cuda')
+# Where a fine-tuning run began: a trained checkpoint and the members a frozen choice kept.
+START_KEYS = ('checkpoint_sha256', 'trained_members', 'trained_epochs', 'kept_members', 'selector', 'label')
 # Runs with equal values here saw the same data under the same budget and may be compared.
 BUDGET_KEYS = ('epochs', 'batch_size', 'learning_rate', 'period_epochs', 'aggregation')
 
@@ -134,5 +136,7 @@ def load(reader, folder, run_id, source, now):
         seconds_per_epoch=per_epoch, parameters=cost.get('trainable_parameters'),
         eta_seconds=per_epoch * (planned - len(rows)) if status == 'running' and per_epoch and planned else None,
         updated_at=updated, checkpoints=checkpoints, checkpoint_sha256=record.get('sha256'),
+        start=pick(record['config'].get('start'), START_KEYS) if (record.get('config') or {}).get('start') else None,
+        resumed=len(record.get('resumed') or []), error=record.get('error') if status == 'failed' else None,
         provenance=dict(pick(record, PROVENANCE_KEYS),
                         command=' '.join(command) if isinstance(command, list) else command))

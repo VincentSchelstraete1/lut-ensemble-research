@@ -40,24 +40,34 @@ The published recipe uses 1,000 epochs.
 
 ## 2. Baseline matrix
 
-Commit first: `run.json` records whether the tree was clean.
+Commit first: `run.json` records whether the tree was clean. A plan lists the runs
+([plans](../plans/README.md)). See what is done and what is missing:
 
 ```bash
-for seed in 1101 1102 1103; do for n in 1 4 8 16; do caffeinate -i lutens train --config configs/neuralut/xs.yml --members $n --seed $seed --epochs 100 --out runs/baseline/neuralut-xs-n$n-s$seed || break 2; done; done
+lutens queue plans/baseline.yml --status
 ```
 
 ```bash
-for seed in 1101 1102 1103; do for n in 1 4 8 16; do caffeinate -i lutens train --config configs/logicnets/s.yml --members $n --seed $seed --epochs 100 --out runs/baseline/logicnets-s-n$n-s$seed || break 2; done; done
+caffeinate -i lutens queue plans/baseline.yml --device cpu --jobs 2
 ```
 
-```bash
-for seed in 1101 1102 1103; do for n in 1 4 8 16; do caffeinate -i lutens train --config configs/polylut/xxs.yml --members $n --seed $seed --epochs 100 --out runs/baseline/polylut-xxs-n$n-s$seed || break 2; done; done
-```
+- **To stop:** Ctrl-C. **To continue:** the same command. A run continues after its last finished epoch, with
+  the same result as without the stop. This also works after a crash or a power cut.
+- Each run has its own `.log` beside its folder. A failed run is tried once more (`--retries`) and does not
+  stop the others.
+- Finished runs are never repeated or overwritten. A folder with other settings is reported and left alone.
+- Do not edit training code meanwhile. The queue notices, finishes what is running and starts nothing new.
+
+One run alone: `lutens train`, and `lutens resume RUN` to continue it. Runs of `study.py`, and runs started
+before this feature, cannot be resumed.
 
 `N=1` keeps the shared input and output layers. The plain network without them is
 `--members 1 --layout single`.
 
-## 3. Prune
+## 3. Look at the members, then prune
+
+`lutens analyze RUN --out runs/analysis/NAME` shows how members differ, on `select` rows. See
+[ANALYSIS.md](ANALYSIS.md).
 
 `select` freezes its choices. `explore` measures them once, on other rows. Finish every `select` you
 plan to compare before the first `explore`.
@@ -77,8 +87,27 @@ lutens report runs/experiments/* --csv runs/experiments.csv
 - **Main control.** Compare a pruned ensemble with a directly trained small one, at equal cost. The
   directly trained one is the `unpruned` row of its own `select`, for example of the N=4 run.
 - `random` averages 32 random subsets.
+- `lutens report ... --seeds` pairs strategies with their controls over training seeds.
 - `exhaustive` tries every subset. It is refused when there are too many.
 - Every accuracy here is a development result. `reserve` and `final_test` cannot be read.
+
+### Fine-tuning
+
+`finetune` trains the members of a frozen choice further. The result is a new run; the source is only read.
+
+```bash
+lutens finetune runs/experiments/neuralut-xs-n16-s1101 --selector greedy --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/greedy4-s1101
+```
+
+- It prints accuracy on `checkpoint` rows before and after. Choose the epochs and the learning rate from
+  these, never from `explore` rows.
+- **Main control.** Give the directly trained small ensemble the same extra epochs: the same command on its
+  own experiment, with `--selector unpruned`. Without it, a gain may come only from training longer.
+- `--selector random:seed=0` shows whether the choice of members still matters after fine-tuning.
+- The learning rate falls from the given value to zero in one cosine. Everything else is as in the source run.
+- The best epoch is kept, counted from epoch 1. If every epoch is worse than the start, the result is too.
+- To score it: `lutens select --run RUN --keep 4 --selectors accuracy --out ...`, then `lutens explore`. Finish
+  all fine-tuning runs you plan to compare first. `lutens resume RUN` continues a stopped one.
 
 ## 4. Pools of separate runs
 
