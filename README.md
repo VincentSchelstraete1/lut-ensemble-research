@@ -10,6 +10,13 @@ from the AmigoLUT paper has been reproduced yet, and no FPGA result has been mea
 
 ## Set up
 
+The history holds large old build outputs. This checkout leaves out `output/`, `docker/` and unused
+examples with git's sparse checkout. For a new clone, use `git clone --no-checkout`, then:
+
+```bash
+git sparse-checkout set --no-cone '/*' '!/output/' '!/docker/' '!/examples/*' '/examples/jet_substructure/' '/examples/mnist/*.py' '/examples/mnist/averaging_xs_1/w16_ensemble_size4_smaller_fanin/' && git checkout main
+```
+
 Python 3.10. Exact versions matter: PyTorch 1.13.1 and one specific Brevitas commit.
 
 ```bash

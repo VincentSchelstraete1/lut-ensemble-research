@@ -10,7 +10,7 @@
 | `lutens train` equals `study.py` for NeuraLUT, and existing runs reproduce | [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Pruned networks give the same scores as cached subsets | `test_scores.py`, `test_pipeline.py` |
 | Changed, mismatched or held-out data is refused | `test_data.py`, `test_scores.py`, `test_pipeline.py` |
-| The tests can fail: seven deliberate bugs were all caught, two only after the tests were strengthened | done by hand |
+| The tests can fail: seven deliberate bugs were all caught, one of them only after a test was strengthened | done by hand |
 
 The archived-weight comparison used synthetic inputs. Published accuracies were not recomputed, because
 that would need the final test rows.
