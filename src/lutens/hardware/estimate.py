@@ -68,6 +68,10 @@ def estimate(model, positions=None, combiner='sum'):
     return HardwareReport(
         stage='estimated', scope='circuit', source=METHOD, components=components,
         luts=sum(components.values()) if known else None,
+        members=[dict(position=i, architecture=model.specs[i]['architecture'], luts=None if p is None else sum(p.values()),
+                      flip_flops=None) for i, p in zip(positions, parts)],
+        includes=['kept members', 'input and output alignment', 'combiner'],
+        excludes=['quantizing raw inputs', 'choosing the winning class', 'registers'],
         notes=['Inputs are assumed to arrive already quantized, as in AmigoLUT.',
                'No argmax or tie-breaking logic is included.'])
 

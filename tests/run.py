@@ -11,7 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SLOW_FIRST = ('PhysicalPruning', 'Device', 'Tables', 'HybridOriginals', 'StudyRegression')
+SLOW_FIRST = ('RtlLargeBaseline', 'RtlSmallBaselines', 'PhysicalPruning', 'Device', 'Tables', 'HybridOriginals', 'StudyRegression')
 
 
 def run(name):

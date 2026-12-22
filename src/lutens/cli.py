@@ -6,6 +6,8 @@
   explore   measure frozen choices on the explore role
   report    print a table over experiments
   cost      hardware report of a trained ensemble (estimated LUTs by default)
+  export    write the Verilog of a trained, possibly pruned ensemble
+  simulate  compare exported Verilog with the trained network, bit for bit
   time      measure training speed on synthetic data and extrapolate
   dashboard show experiments in the browser (read-only)
 """
@@ -89,6 +91,17 @@ def parser():
     q.add_argument('--keep-members', type=int, nargs='+', help='positions to keep, default all')
     q.add_argument('--backend', choices=sorted(BACKENDS), default='estimate')
     q.add_argument('--combiner', default='sum')
+    q.add_argument('--text', action='store_true', help='readable summary instead of JSON')
+
+    q = add('export', 'write Verilog', data=False)
+    q.add_argument('run', type=Path)
+    q.add_argument('--keep-members', type=int, nargs='+', help='positions to keep, default all')
+    q.add_argument('--combiner', default='sum')
+    q.add_argument('--winner', action='store_true', help='also output the winning class, one clock later')
+    q.add_argument('--out', type=Path, required=True, help='new directory')
+
+    q = add('simulate', 'verify exported Verilog')
+    q.add_argument('circuits', type=Path, nargs='+', help='directories written by lutens export')
 
     q = add('time', 'measure speed', data=False)
     model_options(q)
@@ -185,7 +198,19 @@ def main(argv=None):
     elif args.command == 'cost':
         model = open_run(args.run).model()
         positions = member_ids(args.keep_members or range(model.n_members), model.n_members)
-        print(json.dumps(asdict(BACKENDS[args.backend](model, positions, args.combiner)), indent=2))
+        r = BACKENDS[args.backend](model, positions, args.combiner)
+        print(r.text() if args.text else json.dumps(asdict(r), indent=2))
+    elif args.command == 'export':
+        from .hardware.export import export
+        c = export(args.run, args.out, args.keep_members, args.combiner, args.winner)
+        print(f'{args.out}: {len(c.members)} members, latency {c.latency} clocks. Next: lutens simulate {args.out}')
+    elif args.command == 'simulate':
+        from .hardware.export import simulate
+        for path in args.circuits:
+            r = simulate(path, data_path=args.data)
+            n = r['checked']
+            print(f'{path}: OK, {sum(r["inputs"].values()):,} inputs {r["inputs"]}, {n["member_codes"]:,} member codes, '
+                  f'{n["table_entries"]:,} table entries, latency {n["latency_cycles"]} clocks')
     elif args.command == 'time':
         print(json.dumps(dict(benchmark(args, device), torch=provenance(device)['versions']['torch'])))
 

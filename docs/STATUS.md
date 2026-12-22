@@ -10,6 +10,7 @@
 | `lutens train` equals `study.py` for NeuraLUT, and existing runs reproduce | [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Pruned networks give the same scores as cached subsets | `test_scores.py`, `test_pipeline.py` |
 | Changed, mismatched or held-out data is refused | `test_data.py`, `test_scores.py`, `test_pipeline.py` |
+| Exported Verilog equals the trained networks in simulation: full, pruned and mixed ensembles | `test_rtl.py`, [HARDWARE.md](HARDWARE.md) |
 | The tests can fail: seven deliberate bugs were all caught, one of them only after a test was strengthened | done by hand |
 
 The archived-weight comparison used synthetic inputs. Published accuracies were not recomputed, because
@@ -23,8 +24,8 @@ runs, whose accuracies mean nothing.
 
 ## Hardware
 
-**Nothing measured.** LUT counts are estimates, checked against one real circuit. See
-[HARDWARE.md](HARDWARE.md).
+**Nothing measured on an FPGA tool.** LUT counts are estimates, checked against one real circuit. The Verilog
+is verified in simulation only, so clock speed is unknown. See [HARDWARE.md](HARDWARE.md).
 
 ## Not verified
 
@@ -32,7 +33,7 @@ runs, whose accuracies mean nothing.
 2. **100 epochs** for LogicNets and PolyLUT, and for sizes other than N=4. The archive used 1,000.
 3. **PolyLUT-XS** structure: the paper's table and the archive disagree.
 4. **Member output bits**: the paper says 2, the archive 3 or 4. The archive is followed.
-5. **Verilog** for ensembles, in all three code bases.
+5. **Synthesis** of any exported circuit. Clock speed, real LUT counts and power are unknown.
 6. **Mixed architectures** in one jointly trained ensemble build, train and prune correctly in small
    tests. Nothing is known about their accuracy.
 7. **Final evaluation** has no code, on purpose. It needs a written plan first.
@@ -48,7 +49,7 @@ optimistic. The final comparison should use untouched rows, once.
 4. Compare pruned with directly trained ensembles, using the existing controls. If random subsets do as
    well as greedy ones, member choice matters little, and that should shape the pruning research.
 5. Ask the AmigoLUT authors about items 3 and 4.
-6. Write one Verilog generator for all architectures, and check it bit for bit in simulation.
+6. Synthesize the archived LogicNet-S with Vivado and compare it with its report.
 
 ## Decisions for you
 

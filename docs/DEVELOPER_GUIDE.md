@@ -212,7 +212,8 @@ LUTENS_BUILD=build/xs4 lutens cost runs/my-run --backend finished_build
 
 - `stage` says how a number was obtained: `estimated`, `synthesized` or `placed_and_routed`.
 - `scope='component'` marks parts. Do not add parts up and call the result a circuit.
-- Set `functionally_verified=True` only after the RTL matched the model bit for bit.
+- Set `functionally_verified=True` only after `lutens simulate` passed for exactly that `circuit.v`.
+- A new architecture needs no RTL code, as long as its neurons offer the lookup-table methods.
 
 See [HARDWARE.md](HARDWARE.md) for the plan towards RTL and Vivado.
 
