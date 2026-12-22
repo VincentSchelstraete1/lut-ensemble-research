@@ -15,6 +15,9 @@ lutens select --run /path/to/logic-nets/runs/ROOT/xs4-1101 --keep 1 2 --out runs
 metrics and compares them with the record. `--quiet` hides the numbers, which is useful before a
 decision rule is fixed. A snapshot is used by naming the file: `.../xs4-1101/best-e0200.pt`.
 
+`study.py` itself still reads only `runs/jsc_cernbox.h5` below the current directory. It ignores
+`$LUTENS_JSC_CERNBOX`.
+
 ## What was checked (Apple M4 Pro, CPU, 4 threads)
 
 | Check | Result |

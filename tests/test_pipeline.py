@@ -60,11 +60,18 @@ class StudyRegression(Workspace):
 
     def test_same_as_study(self):
         root = self.dir / 'study'
-        env = dict(os.environ, PYTHONPATH='src:examples/jet_substructure:examples')
+        paths = [ROOT / 'src', ROOT / 'examples/jet_substructure', ROOT / 'examples']
+        git = subprocess.check_output(['git', 'rev-parse', '--absolute-git-dir'], cwd=ROOT, text=True).strip()
+        # study.py reads runs/jsc_cernbox.h5 and calls git in the current directory.
+        env = dict(os.environ, PYTHONPATH=os.pathsep.join(map(str, paths)), GIT_DIR=git, GIT_WORK_TREE=str(ROOT))
+        cwd = self.dir / 'cwd'
+        (cwd / 'runs').mkdir(parents=True)
+        (cwd / 'runs/jsc_cernbox.h5').symlink_to(dataset_path().resolve())
 
         def study(*args):
-            subprocess.run([sys.executable, 'examples/jet_substructure/study.py', *map(str, args)], cwd=ROOT,
-                           env=env, check=True, capture_output=True)
+            p = subprocess.run([sys.executable, str(ROOT / 'examples/jet_substructure/study.py'), *map(str, args)],
+                               cwd=cwd, env=env, capture_output=True, text=True)
+            self.assertEqual(p.returncode, 0, p.stderr[-2000:])
 
         study('prepare', '--root', root)
         for stage in ('train', 'select', 'explore'):
