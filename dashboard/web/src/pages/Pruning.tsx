@@ -15,8 +15,8 @@ export const experimentName = (p: PruningExperiment) => `${p.labels.join(' + ') 
 export function Pruning() {
   const { pruning, index } = useLab()
   const [params, setParams] = useSearchParams()
-  // An ensemble of one member has nothing to prune.
-  const list = useMemo(() => sortBy(pruning.filter(p => !p.withheld && p.pool.length > 1), p => p.updated_at, true), [pruning])
+  // Selections without a pruning method only score a whole ensemble. They serve others as the directly trained control.
+  const list = useMemo(() => sortBy(pruning.filter(p => !p.withheld && strategies(p).length > 0), p => p.updated_at, true), [pruning])
   const withheld = pruning.filter(p => p.withheld).length
   const p = list.find(x => x.id === params.get('experiment')) ?? list[0]
   const lead = 'Which members to keep, measured on explore rows after the choice was frozen.'
@@ -31,7 +31,7 @@ export function Pruning() {
   )
   return (
     <Page title="Pruning" lead={lead} actions={<Select label="Experiment" value={p.id} onChange={v => setParams({ experiment: v }, { replace: true })} options={list.map(x => ({ value: x.id, label: experimentName(x) }))} />}>
-      {params.has('experiment') && p.id !== params.get('experiment') && <p className="banner banner-warn">The linked experiment was not found, or it is a hidden smoke test. This is the newest one.</p>}
+      {params.has('experiment') && p.id !== params.get('experiment') && <p className="banner banner-warn">{pruning.some(x => x.id === params.get('experiment') && !x.withheld) ? 'The linked experiment removed no members. It is the control for others.' : 'The linked experiment was not found, or it is a hidden smoke test.'} This is the newest one.</p>}
       <Explorer key={p.id} p={p} all={pruning} />
     </Page>
   )

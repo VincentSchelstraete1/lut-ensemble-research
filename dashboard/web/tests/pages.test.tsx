@@ -32,6 +32,18 @@ test.each(PAGES)('%s opens with one half-finished run and only reads', async (pa
   expect(requests.every(([url, init]) => url.startsWith('/api/') && (init?.method ?? 'GET') === 'GET')).toBe(true)
 })
 
+const untouched = (id: string) => pruned({ id, folder: id, updated_at: 2000, explored: false, seed_group: undefined, results: pruned().results.slice(0, 1).map(r => ({ ...r, explore: null })) })
+test.each(PAGES)('%s opens when the newest selection only scored a whole ensemble', async (path, title) => {
+  open(path, index({ pruning: [untouched('whole'), pruned({ explored: false, seed_group: undefined })] }))
+  expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
+})
+test('pruning lists only experiments that removed members', async () => {
+  open('/pruning?experiment=whole', index({ pruning: [untouched('whole'), pruned()] }))
+  const list = await screen.findByLabelText('Experiment')
+  expect(within(list).getAllByRole('option')).toHaveLength(1)
+  expect(screen.getByText(/removed no members/)).toBeTruthy()
+})
+
 test('smoke tests stay hidden until asked for, and are then marked', async () => {
   open('/experiments', index({ runs: [run(), run({ id: 'smoke', model: 'PolyLUT-XS', architectures: ['polylut'], smoke: true, cohort: 's' })] }))
   const table = await screen.findByRole('table', { name: 'Training runs' })
