@@ -67,6 +67,7 @@ lutens explore runs/demo/prune
 | `reference/` | unmodified LogicNets and PolyLUT sources, archived configs, a few trained weights |
 | `configs/`, `protocols/` | baseline models; row-split manifests |
 | `tests/` | `python tests/run.py` |
+| `dashboard/` | local read-only pages to follow and compare experiments, see [its guide](dashboard/README.md) |
 
 | Guide | Read it to |
 |---|---|

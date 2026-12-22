@@ -1,0 +1,24 @@
+{
+  "stage": "placed_and_routed",
+  "scope": "circuit",
+  "source": "Vivado v.2020.1 (lin64) Build 2902540 Wed May 27 19:54:35 MDT 2020",
+  "luts": 244.0,
+  "flip_flops": 270.0,
+  "dsps": 0.0,
+  "brams": 0.0,
+  "latency_cycles": 5,
+  "latency_ns": 3.5100000000000002,
+  "fmax_mhz": 1424.5014245014245,
+  "throughput_per_s": null,
+  "part": "xcvu9pflgb2104-2",
+  "clock_period_ns": 1.0,
+  "components": {},
+  "functionally_verified": false,
+  "notes": [
+    "Fmax from one run at a 1.0 ns target with 0.298 ns slack, not a frequency search."
+  ],
+  "files": {
+    "logicnet_0_utilization_placed.rpt": "6fe99dbc827bc3d508efde0826387b062e38557992844b60ce9e2e51d4239d96",
+    "logicnet_0_timing_summary_routed.rpt": "9bbca37b77ab91ba58c8895ab911628ef70934f402f1fb8f9f35076f650d1c39"
+  }
+}
