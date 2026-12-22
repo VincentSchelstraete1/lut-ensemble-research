@@ -1,6 +1,6 @@
 /** Scientific figures shared by the pages and by Reports. */
 import { useMemo } from 'react'
-import { addsUp, directBaselines, frontiers, groups, modelNames, strategies, strategyCurve, summarize, type Resource, type Split, type Table } from '../lib/analysis'
+import { addsUp, directLine, frontiers, groups, modelNames, strategies, strategyCurve, summarize, type Resource, type Split, type Table } from '../lib/analysis'
 import { AMOUNT, barChart, heatChart, INK, lineChart, sizeChart, SIGNED, stackChart, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
 import { correlation, count, decimal } from '../lib/format'
 import { architecture, architectureOf, PAIR_MEASURES, partLabel, PARTS, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
@@ -102,13 +102,13 @@ export function PruningCurve({ experiment, all, role, ...extra }: {
     const get = (r: { explore: { accuracy: Num } | null; select: { accuracy: Num } | null }) => r[role]?.accuracy ?? null
     const full = experiment.results.find(r => r.selector === 'unpruned')
     const end = full && get(full) !== null ? [{ keep: full.keep, value: get(full)!, low: get(full)!, high: get(full)!, n: 1 }] : []
-    const direct = role === 'explore' ? directBaselines(experiment, all).filter(b => b.accuracy !== null) : []
+    const { dots: direct, line } = role === 'explore' ? directLine(experiment, all) : { dots: [], line: [] }
     const curves = strategies(experiment).map(s => ({ s, points: [...strategyCurve(experiment, s, get), ...end] }))
     const series: DotSeries[] = curves.map(({ s, points }) => ({
       name: selector(s).label, color: selector(s).color, symbol: selector(s).symbol, dashed: selector(s).dashed, dots: [], hideDots: true,
       trend: points.map(p => ({ x: p.keep, y: p.value, low: p.n > 1 ? p.low : null, high: p.n > 1 ? p.high : null })),
     }))
-    if (direct.length) series.push({ name: 'Trained directly', color: INK, symbol: 'diamond', dots: direct.map(b => ({ x: b.keep, y: b.accuracy!, label: b.label, detail: 'trained at this size' })) })
+    if (direct.length) series.push({ name: 'Trained directly', color: INK, symbol: 'diamond', trend: line.map(t => ({ x: t.keep, y: t.mean, low: null, high: null })), dots: direct.map(b => ({ x: b.keep, y: b.accuracy!, label: b.label, detail: 'trained at this size' })) })
     const sizes = [...new Set([...curves.flatMap(c => c.points.map(p => p.keep)), ...direct.map(b => b.keep)])].sort((a, b) => a - b)
     const table: Table = {
       columns: ['Strategy', 'Kept', 'Accuracy (%)', 'Lowest', 'Highest', 'Choices'],

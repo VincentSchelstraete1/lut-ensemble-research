@@ -149,6 +149,17 @@ export function directBaselines(p: PruningExperiment, all: PruningExperiment[]) 
     .filter((b, i, list) => list.findIndex(x => x.label === b.label && x.accuracy === b.accuracy) === i)
 }
 
+/** The directly trained ensembles of every size, this one included, and the mean over their seeds. */
+export function directLine(p: PruningExperiment, all: PruningExperiment[]) {
+  const others = directBaselines(p, all), own = p.results.find(r => r.selector === 'unpruned')?.explore
+  const dots = own && others.length && p.checkpoints.length === 1
+    ? [...others, { keep: p.pool.length, accuracy: own.accuracy, loss: own.loss, label: p.labels[0], experiment: p.id }] : others
+  const found = dots.filter(d => d.accuracy !== null)
+  const line = [...new Set(found.map(d => d.keep))].sort((a, b) => a - b)
+    .map(keep => ({ keep, mean: summarize(found.filter(d => d.keep === keep).map(d => d.accuracy))!.mean }))
+  return { dots: found, line }
+}
+
 /** The same checkpoints in the same order, so member numbers mean the same thing. */
 export const sameMembers = (p: PruningExperiment, a: Analysis) =>
   !p.withheld && p.smoke === a.smoke && p.pool.length === a.pool.length && p.checkpoints.join() === a.checkpoints.join()

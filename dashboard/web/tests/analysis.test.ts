@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { addsUp, againstEstimate, cohorts, directBaselines, eachOnce, filterRuns, fits, frontiers, groups, hardwareGroup, independent, modelNames, NO_FILTERS, pareto, retention, sameAgainstMixed, sameMembers, saving, selectionPath, sortBy, strategyCurve, summarize, toCsv, type Split } from '../src/lib/analysis'
+import { addsUp, againstEstimate, cohorts, directBaselines, directLine, eachOnce, filterRuns, fits, frontiers, groups, hardwareGroup, independent, modelNames, NO_FILTERS, pareto, retention, sameAgainstMixed, sameMembers, saving, selectionPath, sortBy, strategyCurve, summarize, toCsv, type Split } from '../src/lib/analysis'
 import { AMOUNT, barChart, heatChart, inkOn, shade, SIGNED, sizeChart } from '../src/lib/charts'
 import { chartSvg } from '../src/lib/echarts'
 import { correlation, count, percent } from '../src/lib/format'
@@ -63,6 +63,13 @@ describe('pruning', () => {
     const p = experiment({}), found = (over: Partial<PruningExperiment>) => directBaselines(p, [p, experiment({ ...small, ...over })]).length
     expect(found({})).toBe(1)
     for (const other of [{ protocol: 'p2' }, { explore_rows: 99 }, { combiner: 'mean' }, { smoke: true }, { withheld: true }]) expect(found(other)).toBe(0)
+  })
+  test('the direct line joins the mean over seeds of each size, with this ensemble at its own size', () => {
+    const whole = (id: string, size: number, accuracy: number) => pruned({ id, labels: [id], runs: [id], pool: Array(size).fill(pruned().pool[0]), results: [{ ...pruned().results[0], keep: size, explore: scores(accuracy) }] })
+    const own = whole('own', 4, 72), all = [own, whole('a', 2, 70), whole('b', 2, 71), whole('c', 4, 73)]
+    expect(directLine(own, all).line).toEqual([{ keep: 2, mean: 70.5 }, { keep: 4, mean: 72.5 }])
+    expect(directLine(own, [own])).toEqual({ dots: [], line: [] })
+    expect(directLine({ ...own, checkpoints: ['c', 'd'] }, all).line[1]).toEqual({ keep: 4, mean: 73 })
   })
 })
 
