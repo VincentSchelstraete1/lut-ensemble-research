@@ -56,7 +56,7 @@ export const RUN_METRICS: Metric<Run>[] = [
 export interface Selector { label: string; color: string; note: string; symbol: string; dashed?: boolean }
 export const SELECTORS: Record<string, Selector> = {
   greedy: { label: 'Greedy', color: '#7B61D9', note: 'Drops one member at a time, each time the one the loss misses least', symbol: 'circle' },
-  accuracy: { label: 'Best alone', color: '#2FA57E', note: 'Keeps the members that score highest alone', symbol: 'rect' },
+  accuracy: { label: 'Accuracy', color: '#2FA57E', note: 'Keeps the members that score highest alone', symbol: 'rect' },
   exhaustive: { label: 'Exhaustive', color: '#E0692B', note: 'Lowest loss over every subset', symbol: 'triangle' },
   random: { label: 'Random', color: '#5C5675', note: 'Mean of the saved seeds', symbol: 'circle', dashed: true },
 }

@@ -136,7 +136,7 @@ test('an exported figure draws every series, its legend and its axis title in th
 })
 
 test('a narrow export shows its whole legend and says when it holds smoke tests', () => {
-  const names = ['Best alone', 'Greedy', 'Random', 'Exhaustive', 'Trained directly', 'Another method']
+  const names = ['Accuracy', 'Greedy', 'Random', 'Exhaustive', 'Trained directly', 'Another method']
   const series = names.map(name => ({ name, color: '#7B61D9', symbol: 'circle', dots: [], hideDots: true, trend: [{ x: 1, y: 60, low: null, high: null }] }))
   const option = sizeChart({ series, sizes: [1, 2], x: 'Members kept', y: 'Accuracy (%)', format: v => `${v}%`, range: 'range' })
   const svg = chartSvg(option, 360, 260, 'smoke test, not a result')
