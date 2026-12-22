@@ -46,14 +46,14 @@ def equal(test, a, b, what=''):
         test.assertTrue(torch.equal(a[k].cpu(), b[k].cpu()), f'{what} differs at {k}')
 
 
-def warmed(model, steps=30):
+def warmed(model, steps=60):
     """Train briefly on a learnable toy task, so that quantized outputs vary.
 
     Untrained members output almost constant codes, and then wrong code can pass by accident.
     """
-    x, _ = synthetic(512, 21)
+    x, _ = synthetic(1024, 21)
     y = (x[:, :5] + .5 * x[:, 5:10]).argmax(1)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-2)
+    optimizer = torch.optim.AdamW(model.parameters(), lr=1e-2)
     model.train()
     for _ in range(steps):
         optimizer.zero_grad()

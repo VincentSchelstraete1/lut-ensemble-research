@@ -12,6 +12,7 @@ import argparse
 import json
 import sys
 import time
+import warnings
 from dataclasses import asdict
 from pathlib import Path
 
@@ -128,6 +129,8 @@ def benchmark(args, device):
 
 
 def main(argv=None):
+    # Raised inside PyTorch 1.13 itself, once per process.
+    warnings.filterwarnings('ignore', message='Positional args are being deprecated')
     p = parser()
     args = p.parse_args(argv)
     device = setup(args.device, args.threads)

@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+SLOW_FIRST = ('PhysicalPruning', 'Device', 'Tables', 'HybridOriginals', 'StudyRegression')
 
 
 def run(name):
@@ -28,6 +29,7 @@ def main():
     names = [f'{p.stem}.{c}' for p in sorted(HERE.glob('test_*.py'))
              for c in re.findall(r'^class (\w+)\((?:.*TestCase|Workspace)\):', p.read_text(), re.M)]
     names = [n for n in names if args.k in n and not n.endswith('.Workspace')]
+    names.sort(key=lambda n: n.split('.')[1] not in SLOW_FIRST)   # shorter total time
     failed = total = 0
     with ThreadPoolExecutor(args.j) as pool:
         for name, p, seconds in pool.map(run, names):
