@@ -4,7 +4,7 @@ A local, read-only view of the experiments. It reads the files that `lutens` and
 
 ## Start
 
-You need Python 3.10 or newer (standard library only, no environment to activate) and Node.js 20.19 or newer. Build the pages once, and again after changing them:
+Build the pages once, and again after changing them. This needs Node.js 20.19 or newer. From the repository root:
 
 ```bash
 npm --prefix dashboard/web ci
@@ -14,15 +14,32 @@ npm --prefix dashboard/web ci
 npm --prefix dashboard/web run build
 ```
 
-Then start it from the repository root and open <http://localhost:8321>:
+Then, from any folder:
 
 ```bash
-python3 -m dashboard --runs runs
+lutens dashboard
 ```
 
-`--runs` takes several folders. Runs from different folders appear together, and `LUTENS_DASHBOARD_RUNS` (separated by `:`) sets a default. `--port` changes the port. Stop it with Ctrl+C. It is safe to start and stop during training.
+It opens <http://localhost:8321> in your browser. Ctrl+C stops it. It is safe to start and stop during training. If the pages are not built, it prints the two commands above.
 
-To work on the pages with instant reload, keep the server running, run `npm --prefix dashboard/web run dev` and open <http://localhost:5173>.
+| Option | Meaning |
+| --- | --- |
+| `--runs FOLDER [FOLDER ...]` | runs folders to show together, for this start only |
+| `--port 8400` | use another port |
+| `--no-open` | do not open the browser |
+
+To always show the same folders, for example the original NeuraLUT study beside this project, list them in `dashboard/folders.txt`. Git ignores this file. Relative paths start at the repository root:
+
+```text
+/path/to/logic-nets/runs
+runs
+```
+
+Without `--runs`, the command uses `$LUTENS_DASHBOARD_RUNS` (folders separated by `:`), then `folders.txt`, then `runs/`.
+
+`python3 -m dashboard`, from the repository root, does the same without the training packages.
+
+To work on the pages with instant reload, keep `lutens dashboard` running, run `npm --prefix dashboard/web run dev` and open <http://localhost:5173>.
 
 ## What it promises
 

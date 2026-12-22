@@ -1,12 +1,13 @@
 """Command line. Run `lutens COMMAND --help` for the options of one step.
 
-  train    train one ensemble or one single network
-  check    recompute a run's checkpoint-role metrics and compare them with its record
-  select   choose members on the select role and freeze the choices
-  explore  measure frozen choices on the explore role
-  report   print a table over experiments
-  cost     hardware report of a trained ensemble (estimated LUTs by default)
-  time     measure training speed on synthetic data and extrapolate
+  train     train one ensemble or one single network
+  check     recompute a run's checkpoint-role metrics and compare them with its record
+  select    choose members on the select role and freeze the choices
+  explore   measure frozen choices on the explore role
+  report    print a table over experiments
+  cost      hardware report of a trained ensemble (estimated LUTs by default)
+  time      measure training speed on synthetic data and extrapolate
+  dashboard show experiments in the browser (read-only)
 """
 import argparse
 import json
@@ -22,7 +23,7 @@ from torch.nn.functional import cross_entropy
 from . import experiment
 from .config import SMOKE_EPOCHS, run_config
 from .data import roles
-from .device import CHOICES, provenance, setup
+from .device import CHOICES, ROOT, provenance, setup
 from .hardware import BACKENDS
 from .models.ensemble import build, member_ids
 from .runs import open_run
@@ -92,6 +93,8 @@ def parser():
     q = add('time', 'measure speed', data=False)
     model_options(q)
     q.add_argument('--seconds', type=float, default=10)
+
+    sub.add_parser('dashboard', help='show experiments in the browser')   # options: dashboard/server/app.py
     return p
 
 
@@ -130,7 +133,17 @@ def benchmark(args, device):
                 parameters=sum(p.numel() for p in model.parameters() if p.requires_grad))
 
 
+def dashboard(argv):
+    """The dashboard lives beside src/ and needs no training code, so no device or threads are set up."""
+    sys.path.append(str(ROOT))
+    from dashboard.server.app import main
+    main(argv, prog='lutens dashboard')
+
+
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ['dashboard']:
+        return dashboard(argv[1:])
     # Raised inside PyTorch 1.13 itself, once per process.
     warnings.filterwarnings('ignore', message='Positional args are being deprecated')
     p = parser()

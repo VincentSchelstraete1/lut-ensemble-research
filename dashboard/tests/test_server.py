@@ -1,16 +1,22 @@
 """Run with: python3 -m unittest dashboard.tests.test_server"""
+import contextlib
 import hashlib
 import http.client
+import io
 import json
 import os
+import signal
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 from dashboard.server import runs
-from dashboard.server.app import Handler, sources
+from dashboard.server.app import REPO, Handler, folders, main, sources
 from dashboard.server.files import Reader, parse_lines
 from dashboard.server.index import Library
 
@@ -295,6 +301,80 @@ class Web(Case):
 
     def test_source_names(self):
         self.assertEqual(list(sources(['/a/x/runs', '/b/x/runs', '/c/y'])), ['x', 'x-2', 'y'])
+
+
+class Command(Case):
+    def setUp(self):
+        super().setUp()
+        self.pages = self.root.parent / 'dist'
+        write(self.pages / 'index.html', '<html>app</html>')
+
+    def start(self, *args, pages=None):
+        """Run the command until it would wait for requests, then press Ctrl+C."""
+        out = io.StringIO()
+        with mock.patch.multiple(Handler, pages=pages or self.pages, library=None), \
+                mock.patch('webbrowser.open') as browser, contextlib.redirect_stdout(out), \
+                mock.patch.object(ThreadingHTTPServer, 'serve_forever', side_effect=KeyboardInterrupt) as serve:
+            try:
+                main(['--port', '0', '--runs', str(self.root), *args])
+                stopped = None
+            except SystemExit as e:
+                stopped = str(e)
+        return out.getvalue(), browser, serve, stopped
+
+    def test_opens_the_browser_at_the_real_port_unless_told_not_to(self):
+        out, browser, serve, _ = self.start()
+        browser.assert_called_once()
+        self.assertRegex(browser.call_args.args[0], r'^http://localhost:[1-9]\d+$')
+        self.assertIn(browser.call_args.args[0], out)
+        out, browser, serve, _ = self.start('--no-open')
+        browser.assert_not_called()
+        serve.assert_called_once()
+
+    def test_explains_how_to_build_the_pages(self):
+        _, browser, serve, message = self.start(pages=self.root / 'none')
+        self.assertIn('not built yet', message)
+        self.assertRegex(message, r'npm --prefix \S*/dashboard/web ci\n +npm --prefix \S*/dashboard/web run build')
+        browser.assert_not_called()
+        serve.assert_not_called()
+
+    def test_busy_port(self):
+        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as other:
+            _, browser, serve, message = self.start('--port', str(other.server_port))
+        self.assertIn(f'--port {other.server_port + 1}', message)
+        browser.assert_not_called()
+
+    def test_folders(self):
+        repo = self.root.parent
+        with mock.patch.dict(os.environ):
+            os.environ.pop('LUTENS_DASHBOARD_RUNS', None)
+            self.assertEqual(folders(repo=repo), [repo / 'runs'])
+            write(repo / 'dashboard/folders.txt', '# comment\n\n/a/runs\nruns\n')
+            self.assertEqual(folders(repo=repo), [Path('/a/runs'), repo / 'runs'])
+            os.environ['LUTENS_DASHBOARD_RUNS'] = os.pathsep.join(('/b', '/c'))
+            self.assertEqual(folders(repo=repo), ['/b', '/c'])
+            self.assertEqual(folders(['/d'], repo), ['/d'])
+
+    def test_real_process_serves_locally_and_stops_on_ctrl_c(self):
+        study_run(self.root / 'study/xs4-1')
+        before = {p: (p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')}
+        # A shell makes background jobs ignore Ctrl+C. The first line undoes that if the tests run in one.
+        code = ('import signal, sys; signal.signal(signal.SIGINT, signal.default_int_handler); '
+                'from pathlib import Path; from dashboard.server.app import Handler, main; '
+                'Handler.pages = Path(sys.argv[1]); main(sys.argv[2:])')
+        p = subprocess.Popen([sys.executable, '-c', code, str(self.pages), '--no-open', '--port', '0', '--runs', str(self.root)],
+                             cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        self.addCleanup(p.kill)
+        self.assertIn('reading  lab:', p.stdout.readline())
+        port = int(p.stdout.readline().split('localhost:')[1].split()[0])
+        c = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
+        self.addCleanup(c.close)
+        c.request('GET', '/api/index')
+        self.assertEqual(len(json.loads(c.getresponse().read())['runs']), 1)
+        p.send_signal(signal.SIGINT)   # with a browser connection still open
+        out, err = p.communicate(timeout=10)
+        self.assertEqual((p.returncode, out.strip(), err), (0, 'Dashboard stopped.', ''))
+        self.assertEqual(before, {p: (p.stat().st_mtime_ns, p.stat().st_size) for p in self.root.rglob('*')})
 
 
 if __name__ == '__main__':

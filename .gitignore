@@ -75,3 +75,6 @@ MANIFEST
 
 # Local proposal drafts and PDFs
 /output/
+
+# Local list of runs folders for the dashboard
+/dashboard/folders.txt

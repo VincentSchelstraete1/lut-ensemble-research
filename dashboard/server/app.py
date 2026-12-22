@@ -1,22 +1,25 @@
 """Local read-only web server: a JSON API and the built pages. Standard library only."""
 import argparse
+import errno
 import hashlib
 import json
 import mimetypes
 import os
+import shlex
+import sys
+import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from .index import REPO, Library
 
-PAGES = REPO / 'dashboard/web/dist'
 MAX_CURVES = 60
 
 
 class Handler(BaseHTTPRequestHandler):
     library = None
-    pages = PAGES
+    pages = REPO / 'dashboard/web/dist'
     protocol_version = 'HTTP/1.1'
 
     def do_GET(self):
@@ -81,18 +84,46 @@ def sources(paths):
     return out
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(prog='dashboard', description=__doc__)
-    p.add_argument('--runs', nargs='+', help='runs folders to show, default $LUTENS_DASHBOARD_RUNS or runs/')
-    p.add_argument('--port', type=int, default=8321)
+def folders(chosen=None, repo=REPO):
+    """--runs, else $LUTENS_DASHBOARD_RUNS, else dashboard/folders.txt, else runs/ in this repository."""
+    if chosen:
+        return chosen
+    listed = [x for x in os.environ.get('LUTENS_DASHBOARD_RUNS', '').split(os.pathsep) if x]
+    if not listed and (repo / 'dashboard/folders.txt').is_file():
+        lines = (repo / 'dashboard/folders.txt').read_text().splitlines()
+        listed = [repo / Path(x.strip()).expanduser() for x in lines if x.strip() and not x.startswith('#')]
+    return listed or [repo / 'runs']
+
+
+def main(argv=None, prog='python3 -m dashboard'):
+    p = argparse.ArgumentParser(prog=prog, allow_abbrev=False,
+                                description='Show experiments in the browser. Reads files only, on this computer only.')
+    p.add_argument('--runs', nargs='+', metavar='FOLDER', help='runs folders to show, default '
+                   '$LUTENS_DASHBOARD_RUNS, then the folders listed in dashboard/folders.txt, then runs/')
+    p.add_argument('--port', type=int, default=8321, help='default 8321')
+    p.add_argument('--no-open', action='store_true', help='do not open the browser')
     args = p.parse_args(argv)
-    paths = args.runs or [x for x in os.environ.get('LUTENS_DASHBOARD_RUNS', '').split(os.pathsep) if x]
-    Handler.library = Library(sources(paths or [REPO / 'runs']))
+    if not (Handler.pages / 'index.html').is_file():
+        web = shlex.quote(str(REPO / 'dashboard/web'))
+        sys.exit('The dashboard pages are not built yet. This needs Node.js 20.19 or newer. Run once:\n\n'
+                 f'  npm --prefix {web} ci\n  npm --prefix {web} run build\n\nThen start the dashboard again.')
+    try:
+        server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        sys.exit(f'Port {args.port} is in use, perhaps by a dashboard that is already running: '
+                 f'http://localhost:{args.port}\nTo start another one, pass --port {args.port + 1}.')
+    Handler.library = Library(sources(folders(args.runs)))
     for name, path in Handler.library.sources.items():
         print(f'{"reading" if path.is_dir() else "MISSING"}  {name}: {path}')
-    server = ThreadingHTTPServer(('127.0.0.1', args.port), Handler)
-    print(f'Dashboard: http://localhost:{args.port}  (Ctrl+C stops it)', flush=True)
+    url = f'http://localhost:{server.server_port}'
+    print(f'Dashboard: {url}  (Ctrl+C stops it)', flush=True)
     try:
+        if not args.no_open:
+            webbrowser.open(url)
         server.serve_forever()
     except KeyboardInterrupt:
-        pass
+        print('\nDashboard stopped.')
+    finally:
+        server.server_close()

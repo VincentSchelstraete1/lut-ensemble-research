@@ -57,6 +57,15 @@ lutens select --run runs/demo/ln4 --keep 2 --smoke --out runs/demo/prune
 lutens explore runs/demo/prune
 ```
 
+## Watch it in the browser
+
+```bash
+lutens dashboard
+```
+
+This shows live training, comparisons and pruning results. It only reads files, and only this computer can open it. The first time, it
+prints how to build the pages. Options and folders: [dashboard/README.md](dashboard/README.md).
+
 ## Where things are
 
 | Path | Contents |
