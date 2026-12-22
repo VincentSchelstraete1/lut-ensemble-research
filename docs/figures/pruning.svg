@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 456" width="760" height="456" role="img" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<title>Pruned ensembles against ensembles trained directly at the same size</title>
+<rect width="760" height="456" rx="12" fill="#FFFFFF"/>
+<text x="24.0" y="34.0" font-size="15" fill="#2B2440" text-anchor="start" font-weight="600">16 members pruned to 8</text>
+<text x="676.0" y="34.0" font-size="12" fill="#6B657F" text-anchor="end" font-weight="400">Mean</text>
+<text x="738.0" y="34.0" font-size="12" fill="#6B657F" text-anchor="end" font-weight="400">Gap</text>
+<line x1="173.0" x2="173.0" y1="48" y2="180" stroke="#E6E2EF"/>
+<line x1="288.0" x2="288.0" y1="48" y2="180" stroke="#E6E2EF"/>
+<line x1="403.0" x2="403.0" y1="48" y2="180" stroke="#E6E2EF"/>
+<line x1="518.0" x2="518.0" y1="48" y2="180" stroke="#E6E2EF"/>
+<line x1="564.8" x2="564.8" y1="48" y2="180" stroke="#2B2440" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="24.0" y="72.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="600">Trained directly</text>
+<line x1="564.8" x2="564.8" y1="58" y2="78" stroke="#2B2440" stroke-width="3" stroke-linecap="round"/>
+<circle cx="558.2" cy="68" r="5" fill="#2B2440" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="565.6" cy="68" r="5" fill="#2B2440" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="570.7" cy="68" r="5" fill="#2B2440" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="72.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="600">72.0%</text>
+<text x="738.0" y="72.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400"></text>
+<text x="24.0" y="104.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="400">Greedy</text>
+<line x1="528.8" x2="528.8" y1="90" y2="110" stroke="#7B61D9" stroke-width="3" stroke-linecap="round"/>
+<circle cx="523.7" cy="100" r="5" fill="#7B61D9" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="526.6" cy="100" r="5" fill="#7B61D9" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="536.0" cy="100" r="5" fill="#7B61D9" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="104.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">70.5%</text>
+<text x="738.0" y="104.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">−1.6</text>
+<text x="24.0" y="136.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="400">Accuracy</text>
+<line x1="516.9" x2="516.9" y1="122" y2="142" stroke="#2FA57E" stroke-width="3" stroke-linecap="round"/>
+<circle cx="531.3" cy="132" r="5" fill="#2FA57E" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="479.8" cy="132" r="5" fill="#2FA57E" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="539.6" cy="132" r="5" fill="#2FA57E" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="136.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">70.0%</text>
+<text x="738.0" y="136.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">−2.1</text>
+<text x="24.0" y="168.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="400">Random</text>
+<line x1="424.0" x2="424.0" y1="154" y2="174" stroke="#5C5675" stroke-width="3" stroke-linecap="round"/>
+<circle cx="435.3" cy="164" r="5" fill="#5C5675" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="397.4" cy="164" r="5" fill="#5C5675" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="439.3" cy="164" r="5" fill="#5C5675" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="168.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">65.9%</text>
+<text x="738.0" y="168.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">−6.1</text>
+<text x="173.0" y="196.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">55%</text>
+<text x="288.0" y="196.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">60%</text>
+<text x="403.0" y="196.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">65%</text>
+<text x="518.0" y="196.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">70%</text>
+<text x="24.0" y="238.0" font-size="15" fill="#2B2440" text-anchor="start" font-weight="600">16 members pruned to 4</text>
+<text x="676.0" y="238.0" font-size="12" fill="#6B657F" text-anchor="end" font-weight="400">Mean</text>
+<text x="738.0" y="238.0" font-size="12" fill="#6B657F" text-anchor="end" font-weight="400">Gap</text>
+<line x1="173.0" x2="173.0" y1="252" y2="384" stroke="#E6E2EF"/>
+<line x1="288.0" x2="288.0" y1="252" y2="384" stroke="#E6E2EF"/>
+<line x1="403.0" x2="403.0" y1="252" y2="384" stroke="#E6E2EF"/>
+<line x1="518.0" x2="518.0" y1="252" y2="384" stroke="#E6E2EF"/>
+<line x1="538.6" x2="538.6" y1="252" y2="384" stroke="#2B2440" stroke-width="1.5" stroke-dasharray="4 4"/>
+<text x="24.0" y="276.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="600">Trained directly</text>
+<line x1="538.6" x2="538.6" y1="262" y2="282" stroke="#2B2440" stroke-width="3" stroke-linecap="round"/>
+<circle cx="543.0" cy="272" r="5" fill="#2B2440" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="532.9" cy="272" r="5" fill="#2B2440" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="539.9" cy="272" r="5" fill="#2B2440" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="276.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="600">70.9%</text>
+<text x="738.0" y="276.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400"></text>
+<text x="24.0" y="308.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="400">Greedy</text>
+<line x1="434.3" x2="434.3" y1="294" y2="314" stroke="#7B61D9" stroke-width="3" stroke-linecap="round"/>
+<circle cx="466.8" cy="304" r="5" fill="#7B61D9" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="421.9" cy="304" r="5" fill="#7B61D9" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="414.2" cy="304" r="5" fill="#7B61D9" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="308.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">66.4%</text>
+<text x="738.0" y="308.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">−4.5</text>
+<text x="24.0" y="340.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="400">Accuracy</text>
+<line x1="334.8" x2="334.8" y1="326" y2="346" stroke="#2FA57E" stroke-width="3" stroke-linecap="round"/>
+<circle cx="337.4" cy="336" r="5" fill="#2FA57E" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="371.1" cy="336" r="5" fill="#2FA57E" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="296.0" cy="336" r="5" fill="#2FA57E" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="340.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">62.0%</text>
+<text x="738.0" y="340.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">−8.9</text>
+<text x="24.0" y="372.5" font-size="13" fill="#2B2440" text-anchor="start" font-weight="400">Random</text>
+<line x1="204.4" x2="204.4" y1="358" y2="378" stroke="#5C5675" stroke-width="3" stroke-linecap="round"/>
+<circle cx="181.1" cy="368" r="5" fill="#5C5675" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="200.7" cy="368" r="5" fill="#5C5675" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<circle cx="231.5" cy="368" r="5" fill="#5C5675" fill-opacity="0.75" stroke="#FFFFFF" stroke-width="1.5"/>
+<text x="676.0" y="372.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">56.4%</text>
+<text x="738.0" y="372.5" font-size="13" fill="#2B2440" text-anchor="end" font-weight="400">−14.5</text>
+<text x="173.0" y="400.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">55%</text>
+<text x="288.0" y="400.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">60%</text>
+<text x="403.0" y="400.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">65%</text>
+<text x="518.0" y="400.0" font-size="12" fill="#6B657F" text-anchor="middle" font-weight="400">70%</text>
+<text x="24.0" y="442.0" font-size="11.5" fill="#6B657F" text-anchor="start" font-weight="400">Accuracy on data not used for training or pruning. Dots: three training seeds. Bars: their mean. Gap: points below training directly.</text>
+</svg>

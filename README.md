@@ -8,6 +8,26 @@ members and improving how their outputs are combined.
 The code started from the [AmigoLUT repo](https://github.com/oliviaweng/logicnets), which builds on LogicNets,
 PolyLUT and NeuraLUT. See [Origins](#origins).
 
+## Results so far
+
+NeuraLUT-XS ensembles on the jet classification task, trained for 100 epochs with three seeds each. These are early
+development results, and the final test data has not been used.
+
+**Larger ensembles are more accurate, with shrinking gains.** Average validation accuracy is 65.9% with 1 member,
+70.7% with 4, 71.9% with 8 and 72.5% with 16.
+
+**Removing members alone does not yet beat training a smaller ensemble.** Three basic methods choose which members
+of a trained ensemble to keep:
+
+- **Greedy** repeatedly drops the member whose removal hurts the group least.
+- **Accuracy** keeps the members that are most accurate on their own.
+- **Random** keeps random members, averaged over 32 choices per seed.
+
+![Accuracy after pruning 16 members, mean of three seeds. Pruned to 8: trained directly 72.0%, greedy 70.5%, accuracy 70.0%, random 65.9%. Pruned to 4: trained directly 70.9%, greedy 66.4%, accuracy 62.0%, random 56.4%.](docs/figures/pruning.svg)
+
+Greedy comes closest, but stays 1.6 to 4.5 points below an ensemble trained directly at the same size, at nearly the
+same estimated LUT cost. The pruned ensembles were not retrained. Closing this gap is the next goal.
+
 ## Set up
 
 Python 3.10. Exact versions matter: PyTorch 1.13.1 and one specific Brevitas commit.
