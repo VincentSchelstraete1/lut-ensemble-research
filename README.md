@@ -1,21 +1,12 @@
 # LUT ensemble research
 
-Some neural networks are small enough to be turned into lookup tables (LUTs), the basic building blocks
-of FPGA chips, so they can give answers in nanoseconds. Several of these small networks working together,
-an ensemble, are usually more accurate than one, but each extra network takes more space on the chip.
+This repo aims to build on the research in the AmigoLUT paper,
+[*Greater than the Sum of its LUTs*](https://doi.org/10.1145/3706628.3708874) by Weng et al. (FPGA '25). It
+focuses on making ensembles of LUT-based neural networks smaller while keeping their accuracy, by pruning
+members and improving how their outputs are combined.
 
-**My research asks how to make these ensembles smaller without losing accuracy.** I study which networks
-can be removed after training (pruning) and how best to combine the answers of those that remain. I compare
-this across three kinds of LUT networks, NeuraLUT, LogicNets and PolyLUT, on a particle physics task:
-recognizing which particle produced a jet.
-
-**Where this comes from.** The project builds on [LogicNets](https://github.com/Xilinx/logicnets),
-[PolyLUT](https://github.com/MartaAndronic/PolyLUT), [NeuraLUT](https://github.com/MartaAndronic/NeuraLUT) and
-the AmigoLUT ensemble code from [m7tapia/logicnets](https://github.com/m7tapia/logicnets). I am
-reproducing the NeuraLUT ensembles first, and have added one framework for all three, tools for pruning
-experiments and a dashboard. [Origins](#origins) lists what is original and what I changed.
-
-This is work in progress, with no final results yet. [Current status](docs/STATUS.md)
+The code started from the [AmigoLUT repo](https://github.com/oliviaweng/logicnets), which builds on LogicNets,
+PolyLUT and NeuraLUT. See [Origins](#origins).
 
 ## Set up
 
@@ -107,12 +98,12 @@ in branches of the same project. Original file headers are kept.
 | `src/lutens/data.py`, `train.py`, `metrics.py`, `select/controls.py` | restructured from `examples/jet_substructure/` | yes |
 
 The first commit holds the existing code as it was imported. Its authors, and who wrote which line, are in the full
-history: [m7tapia/logicnets](https://github.com/m7tapia/logicnets), and the original projects
+history: [oliviaweng/logicnets](https://github.com/oliviaweng/logicnets), and the original projects
 [LogicNets](https://github.com/Xilinx/logicnets), [PolyLUT](https://github.com/MartaAndronic/PolyLUT) and
 [NeuraLUT](https://github.com/MartaAndronic/NeuraLUT).
 
-Commit numbers in this file, in the documents and in experiment records refer to that full history, or to my
-local copy of it. [docs/commit-map.txt](docs/commit-map.txt) translates them to this repository. Old
+Commit numbers in this file, in the documents and in experiment records refer to that full history, or to a
+fuller local copy of it. [docs/commit-map.txt](docs/commit-map.txt) translates them to this repository. Old
 training outputs, model files and examples that the project does not use are left out.
 
 The tags `source/neuralut`, `source/logicnets` and `source/polylut` hold the imported sources, and `source/study`
