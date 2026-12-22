@@ -37,6 +37,11 @@ test.each(PAGES)('%s opens when the newest selection only scored a whole ensembl
   open(path, index({ pruning: [untouched('whole'), pruned({ explored: false, seed_group: undefined })] }))
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
 })
+test('experiments in folders of the same name can be told apart', async () => {
+  open('/pruning', index({ pruning: ['first', 'second'].map(f => pruned({ id: `a~${f}~xs16-1101`, folder: 'xs16-1101' })) }))
+  const names = within(await screen.findByLabelText('Experiment')).getAllByRole('option').map(o => o.textContent)
+  expect(names).toEqual(['NeuraLUT-XS-n2-s1101, first/xs16-1101', 'NeuraLUT-XS-n2-s1101, second/xs16-1101'])
+})
 test('pruning lists only experiments that removed members', async () => {
   open('/pruning?experiment=whole', index({ pruning: [untouched('whole'), pruned()] }))
   const list = await screen.findByLabelText('Experiment')

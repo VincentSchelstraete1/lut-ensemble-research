@@ -10,7 +10,8 @@ import { count, decimal, percent } from '../lib/format'
 import { architecture, COMBINERS, selector } from '../lib/registry'
 import type { PruningExperiment } from '../lib/types'
 
-export const experimentName = (p: PruningExperiment) => `${p.labels.join(' + ') || p.folder}${p.smoke ? ' (smoke)' : ''}, ${p.folder}`
+/** The id holds the whole path below the runs folder, so equal folder names in two places stay apart. */
+export const experimentName = (p: PruningExperiment) => `${p.labels.join(' + ') || p.folder}${p.smoke ? ' (smoke)' : ''}, ${p.id.split('~').slice(1).join('/') || p.folder}`
 
 export function Pruning() {
   const { pruning, index } = useLab()
