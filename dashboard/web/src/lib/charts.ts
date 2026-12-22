@@ -230,10 +230,10 @@ export function barChart(o: {
 
 /** Accuracy against a resource, with one frontier per group. */
 export function tradeoffChart(o: {
-  series: DotSeries[]; frontier: { name: string; points: [number, number][] }[]; x: string; y: string; log: boolean; limit: Num
+  series: DotSeries[]; frontier: { name: string; points: [number, number][]; color?: string; dashed?: boolean }[]; x: string; y: string; log: boolean; limit: Num
   formatX: (v: number) => string; formatY: (v: number) => string
 }): EChartsCoreOption {
-  const b = base([...o.series.map(entry), ...o.frontier.map(f => ({ name: f.name, icon: 'path://M0 4h16v2H0z' }))])
+  const b = base([...o.series.map(entry), ...o.frontier.map(f => ({ name: f.name, icon: f.dashed ? 'path://M0 4h6v2H0zM10 4h6v2h-6z' : 'path://M0 4h16v2H0z', itemStyle: { color: f.color ?? INK } }))])
   return {
     ...b,
     xAxis: axis(o.x, {
@@ -245,7 +245,7 @@ export function tradeoffChart(o: {
     series: [
       ...o.frontier.map(f => ({
         type: 'line', name: f.name, step: 'end', data: f.points, symbol: 'none', silent: true, z: 1,
-        lineStyle: { color: INK, width: 1.5, opacity: 0.55 }, itemStyle: { color: INK },
+        lineStyle: { color: f.color ?? INK, width: f.color ? 2 : 1.5, opacity: f.color ? 0.9 : 0.55, type: f.dashed ? [6, 4] : 'solid' }, itemStyle: { color: f.color ?? INK },
       })),
       ...o.series.map((s, i) => ({
         type: 'scatter', name: s.name, symbol: s.symbol, symbolSize: 13, itemStyle: marker(s.color, s.fill), z: 3,
@@ -257,5 +257,26 @@ export function tradeoffChart(o: {
         } : undefined,
       })),
     ],
+  }
+}
+
+/** One horizontal bar per item, split into parts that add up to the whole. */
+export function stackChart(o: { names: string[]; parts: { name: string; color: string; values: number[] }[]; x: string }): EChartsCoreOption {
+  const b = base(o.parts.map(p => ({ name: p.name, icon: 'roundRect', itemStyle: { color: p.color } })))
+  const totals = o.names.map((_, i) => o.parts.reduce((s, p) => s + p.values[i], 0)), whole = (v: number) => Math.round(v).toLocaleString('en-US')
+  return {
+    ...b, grid: { ...(b.grid as object), right: 56 },
+    xAxis: axis(o.x, { type: 'value', splitLine: { show: true, lineStyle: { color: GRID } }, axisLabel: { ...text, formatter: whole, hideOverlap: true } }),
+    yAxis: { type: 'category', data: o.names, inverse: true, axisTick: { show: false }, axisLine: { lineStyle: { color: AXIS } }, axisLabel: { ...text, color: INK, interval: 0, width: 190, overflow: 'break', lineHeight: 14 } },
+    tooltip: {
+      ...(b.tooltip as object), trigger: 'axis', axisPointer: { type: 'shadow', shadowStyle: { color: 'rgba(38,34,58,.05)' } },
+      formatter: (ps: { dataIndex: number }[]) => { const i = ps[0].dataIndex; return tip(o.names[i], [{ value: whole(totals[i]), label: 'complete circuit' }, ...o.parts.map(p => ({ color: p.color, value: whole(p.values[i]), label: p.name }))]) },
+    },
+    series: o.parts.map((p, k) => ({
+      type: 'bar', name: p.name, stack: 'whole', barMaxWidth: 20, data: p.values,
+      // A line in the background colour separates neighbouring parts.
+      itemStyle: { color: p.color, borderColor: SURFACE, borderWidth: 1 }, emphasis: { disabled: true },
+      label: k === o.parts.length - 1 ? { show: true, position: 'right', color: INK, fontFamily: FONT, fontSize: 12, formatter: (q: { dataIndex: number }) => whole(totals[q.dataIndex]) } : undefined,
+    })),
   }
 }

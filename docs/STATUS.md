@@ -12,6 +12,8 @@
 | Changed, mismatched or held-out data is refused | `test_data.py`, `test_scores.py`, `test_pipeline.py` |
 | Killed runs continue to byte-identical results, on the CPU. Queued runs survive failures and interruptions | `test_queue.py`, [DEVICES.md](DEVICES.md) |
 | Exported Verilog equals the trained networks in simulation: full, pruned and mixed ensembles | `test_rtl.py`, [HARDWARE.md](HARDWARE.md) |
+| Vivado job folders: the script runs all steps and retries failed ones, and foreign or changed results are refused. **Only with stand-ins for Vivado's commands** | `test_vivado_job.py` |
+| The archived LogicNet-S rebuilt from its weights has the same logic functions and registers as in its Vivado report | `test_vivado_job.py`, [HARDWARE.md](HARDWARE.md) |
 | Member analysis equals slow, obvious recalculations and the pruning tool. It opens `select` rows only | `test_stats.py` |
 | Intervals, exact tests and adjustments equal SciPy or known answers. Three seeds are never called supported | `test_stats.py`, [ANALYSIS.md](ANALYSIS.md) |
 | The tests can fail: seven deliberate bugs were all caught, one of them only after a test was strengthened | done by hand |
@@ -27,7 +29,7 @@ runs, whose accuracies mean nothing.
 
 ## Hardware
 
-**Nothing measured on an FPGA tool.** LUT counts are estimates, checked against one real circuit. The Verilog
+**Nothing of ours has been through an FPGA tool.** Jobs for Vivado can be written, but none has been run. LUT counts are estimates, checked against one real circuit. The Verilog
 is verified in simulation only, so clock speed is unknown. See [HARDWARE.md](HARDWARE.md).
 
 ## Not verified
@@ -55,10 +57,11 @@ optimistic. The final comparison should use untouched rows, once.
 4. Compare pruned with directly trained ensembles, using the existing controls. If random subsets do as
    well as greedy ones, member choice matters little, and that should shape the pruning research.
 5. Ask the AmigoLUT authors about items 3 and 4.
-6. Synthesize the archived LogicNet-S with Vivado and compare it with its report.
+6. Run the prepared job for the archived LogicNet-S in Vivado, then `lutens import` it. See [HARDWARE.md](HARDWARE.md).
 
 ## Decisions for you
 
+- Which clock targets to use for all ensembles. Every target is a complete Vivado run.
 - Which rule decides the budget for LogicNets and PolyLUT? Fix it before looking at the runs.
 - Whether PolyLUT-XS follows the archive (now) or the paper's table.
 - How scores of different architectures are put on one scale: that is part of your combiner research.

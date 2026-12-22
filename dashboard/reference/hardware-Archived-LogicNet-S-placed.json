@@ -20,5 +20,19 @@
   "files": {
     "logicnet_0_utilization_placed.rpt": "6fe99dbc827bc3d508efde0826387b062e38557992844b60ce9e2e51d4239d96",
     "logicnet_0_timing_summary_routed.rpt": "9bbca37b77ab91ba58c8895ab911628ef70934f402f1fb8f9f35076f650d1c39"
+  },
+  "circuit": {
+    "checkpoint_sha256": "892310cee021e665484896c8b58e09dabd490eaeade041bf6f169df1e572112d",
+    "label": "Archived LogicNet-S",
+    "archived": true,
+    "smoke": false,
+    "trained_members": 1,
+    "kept_members": [
+      0
+    ],
+    "architectures": [
+      "logicnets"
+    ],
+    "circuit_sha256": null
   }
 }

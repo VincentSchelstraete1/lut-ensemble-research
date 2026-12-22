@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { cohorts, directBaselines, filterRuns, groups, hardwareGroup, independent, modelNames, NO_FILTERS, pareto, retention, sameMembers, saving, selectionPath, sortBy, strategyCurve, summarize, toCsv } from '../src/lib/analysis'
+import { addsUp, againstEstimate, cohorts, directBaselines, eachOnce, filterRuns, fits, frontiers, groups, hardwareGroup, independent, modelNames, NO_FILTERS, pareto, retention, sameAgainstMixed, sameMembers, saving, selectionPath, sortBy, strategyCurve, summarize, toCsv, type Split } from '../src/lib/analysis'
 import { AMOUNT, barChart, heatChart, inkOn, shade, SIGNED, sizeChart } from '../src/lib/charts'
 import { chartSvg } from '../src/lib/echarts'
 import { correlation, count, percent } from '../src/lib/format'
 import { faults, fileName, isMissing, numbers, planYaml, progress, type Draft } from '../src/lib/planner'
 import { HARDWARE_METRICS } from '../src/lib/registry'
-import type { PruningExperiment } from '../src/lib/types'
+import type { Hardware, PruningExperiment } from '../src/lib/types'
 import { analysis, hardware, plan, planned, pruned, run } from './make'
 
 describe('filtering and sorting', () => {
@@ -76,6 +76,42 @@ describe('hardware', () => {
     const data = { runs: [run(), run({ id: 'long', cohort: 'c300' })], pruning: [] }
     const key = (id: string | null) => hardwareGroup(hardware({ run: id }), data)?.key
     expect([key('a~b~x-1'), key('long'), key(null)]).toEqual(['c1', 'c300', undefined])
+    expect(hardwareGroup(hardware({ run: 'long', accuracy: null }), data)).toBeNull()
+  })
+  test('each stage and kind has its own frontier', () => {
+    const items = [hardware({ id: 'a', luts: 50, accuracy: 60 }), hardware({ id: 'b', luts: 60, accuracy: 55, architectures: ['neuralut', 'polylut'] }),
+      hardware({ id: 'c', luts: 70, accuracy: 50, stage: 'placed_and_routed' }), hardware({ id: 'd', luts: 10, accuracy: 90, architectures: [] })]
+    const ids = (split: Split) => frontiers(items, luts, split).map(l => [l.stage, l.key, l.line.map(h => h.id).join()])
+    expect(ids('stage')).toEqual([['estimated', '', 'd'], ['placed_and_routed', '', 'c']])
+    expect(ids('kind')).toEqual([['estimated', 'mixed', 'b'], ['estimated', 'same', 'a'], ['placed_and_routed', 'same', 'c']])
+    expect(ids('architecture').map(x => x[1])).toEqual(['neuralut', 'neuralut+polylut', 'neuralut'])
+  })
+  test('one architecture is compared with mixed at equal cost, stage and direction', () => {
+    const both = ['neuralut', 'polylut'], fmax = HARDWARE_METRICS.find(m => m.key === 'fmax_mhz')!
+    const items = [hardware({ id: 's1', luts: 100, accuracy: 60, fmax_mhz: 900 }), hardware({ id: 's2', luts: 300, accuracy: 70, fmax_mhz: 500 }), hardware({ id: 'm', luts: 200, accuracy: 65, fmax_mhz: 700, architectures: both })]
+    const rows = (l: Hardware[], m = luts) => sameAgainstMixed(l, m).map(r => [r.budget, r.same?.id, r.mixed?.id])
+    expect(rows(items)).toEqual([[100, 's1', undefined], [200, 's1', 'm'], [300, 's2', 'm']])
+    expect(rows(items, fmax)).toEqual([[500, 's2', 'm'], [700, 's1', 'm'], [900, 's1', undefined]])
+    expect(rows([items[0], { ...items[2], stage: 'placed_and_routed' }])).toEqual([])   // an estimate is no rival for a measurement
+  })
+  test('a circuit must meet every budget, and unknown never does', () => {
+    const fmax = HARDWARE_METRICS.find(m => m.key === 'fmax_mhz')!, h = hardware({ luts: 100, fmax_mhz: 500 })
+    const ok = (a: number, b: number, x = h) => fits(x, [{ metric: luts, limit: a }, { metric: fmax, limit: b }])
+    expect([ok(100, 500), ok(99, 500), ok(100, 501), ok(100, 500, hardware({ luts: 100 })), fits(h, [])]).toEqual([true, false, false, false, true])
+  })
+  test('only parts that make up the whole circuit may be stacked', () => {
+    const parts = (components: Hardware['components'], total: number | null = 100) => addsUp(hardware({ luts: total, components }), 'luts')?.length ?? null
+    expect(parts({ neurons: 90, combiner: 10, 'winner (not in total)': null })).toBe(2)
+    expect([parts({ neurons: 90, combiner: 11 }), parts({ neurons: 90, combiner: null }), parts({}), parts({ neurons: 90, combiner: 10 }, null)]).toEqual([null, null, null, null])
+  })
+  test('a circuit listed twice counts once', () => {
+    const items = [hardware({ id: 'run', circuit_key: 'a|0' }), hardware({ id: 'pruning', circuit_key: 'a|0' }), hardware({ id: 'tool', circuit_key: 'a|0', stage: 'synthesized' }), hardware({ id: 'x' }), hardware({ id: 'y' })]
+    expect(eachOnce(items).map(h => h.id)).toEqual(['run', 'tool', 'x', 'y'])
+  })
+  test('an estimate is compared only with a tool result of the same circuit', () => {
+    const items = [hardware({ id: 'poor', circuit_key: 'a|0' }), hardware({ id: 'rich', circuit_key: 'a|0', flip_flops: 5 }), hardware({ id: 'tool', circuit_key: 'a|0', stage: 'synthesized' }),
+      hardware({ id: 'other', circuit_key: 'b|0', stage: 'synthesized' }), hardware({ id: 'nameless', stage: 'synthesized' }), hardware({ id: 'part', circuit_key: 'a|0', stage: 'synthesized', scope: 'component' })]
+    expect(againstEstimate(items).map(p => [p.tool.id, p.estimate.id])).toEqual([['tool', 'rich']])
   })
   test('unknown is a dash, zero is zero', () => {
     for (const m of HARDWARE_METRICS) expect(m.format(null)).toBe('–')

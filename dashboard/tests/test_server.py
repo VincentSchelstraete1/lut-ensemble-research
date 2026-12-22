@@ -271,6 +271,67 @@ class Hardware(Case):
         self.assertIn('members 0+1+2 kept', got['pruned']['label'])
         self.assertIn('one part', got['piece']['label'])
 
+    def exported(self, name, sha, kept, trained=2, luts=9, flip_flops=20, **run):
+        """What `lutens export` leaves: circuit.json says which circuit, cost.json what it costs."""
+        folder = self.root / 'rtl' / name
+        write(folder / 'circuit.json', dict(
+            kind='lutens-circuit', run=dict(sha256=sha, label='made elsewhere', **run), smoke=False, trained_members=trained,
+            kept_members=kept, members=[dict(position=k, architecture='polylut') for k in kept]))
+        write(folder / 'cost.json', dict(
+            stage='estimated', scope='circuit', source='formula', luts=luts, flip_flops=flip_flops, latency_cycles=5,
+            components=dict(neurons=luts - 2, combiner=2), component_flip_flops=dict(member_registers=flip_flops),
+            members=[dict(position=k, architecture='polylut', luts=3, flip_flops=1) for k in kept], functionally_verified=True))
+        return folder
+
+    def imported(self, name, sha, kept, trained=2, **more):
+        return write(self.root / f'hardware/{name}.json', dict(
+            stage='placed_and_routed', scope='circuit', source='Vivado', luts=7, clock_period_ns=1.5, circuit=dict(
+                checkpoint_sha256=sha, label='made elsewhere', kept_members=kept, trained_members=trained,
+                architectures=['polylut'] * len(kept)), **more))
+
+    def test_exported_circuits_show_their_parts_once(self):
+        lutens_run(self.root / 'pl')
+        lutens_selection(self.root / 'exp')     # its full ensemble costs 9 LUTs, the cost of member 1 is unknown
+        self.exported('full', 'b' * 64, [0, 1])
+        self.exported('again', 'b' * 64, [0, 1])
+        self.exported('one', 'b' * 64, [1], luts=4)
+        write(self.root / 'hardware' / ('b' * 12 + '.json'), dict(stage='estimated', scope='circuit', source='x', luts=9))
+        out = self.index()
+        self.assertEqual(out['problems'], [])
+        got = sorted((h['accuracy_role'], h['members'], h['luts'], h['flip_flops'], h['accuracy'], len(h['components']))
+                     for h in out['hardware'])
+        self.assertEqual(got, [('explore', 1, 4, 20, 67, 2), ('explore', 2, 9, 20, 68, 2), ('validation', 2, 9, 20, 70, 2)])
+        one = next(h for h in out['hardware'] if h['members'] == 1)
+        self.assertEqual((one['chosen_by'], one['member_costs'][0]['position'], one['verified']), (['random'], 1, True))
+        self.assertEqual(len({h['circuit_key'] for h in out['hardware']}), 2)
+
+    def test_tool_results_get_the_accuracy_of_exactly_their_circuit(self):
+        lutens_run(self.root / 'pl')
+        lutens_selection(self.root / 'exp')
+        self.imported('full', 'b' * 64, [0, 1])
+        self.imported('one', 'b' * 64, [1])
+        self.imported('other', 'b' * 64, [0])
+        self.imported('b' * 12 + '-stranger', 'c' * 64, [0, 1])    # the content counts, not the file name
+        got = {h['id'].split('~')[-1]: h for h in self.index()['hardware'] if h['stage'] == 'placed_and_routed'}
+        self.assertEqual({k: (h['accuracy'], h['accuracy_role']) for k, h in got.items()}, {
+            'full': (70, 'validation'), 'one': (67, 'explore'), 'other': (None, None), 'b' * 12 + '-stranger': (None, None)})
+        self.assertEqual((got['one']['experiment'], got['one']['run']), ('lab~exp', 'lab~pl'))
+        self.assertIn('members 1 kept · 1.5 ns target', got['one']['label'])
+        self.assertIsNone(got['b' * 12 + '-stranger']['run'])
+
+    def test_archived_and_broken_circuits(self):
+        self.exported('archived', 'e' * 64, [0], trained=1, archived=True)
+        (self.exported('broken', 'f' * 64, [0]) / 'circuit.json').write_text('{"kind": "lutens-circuit"}')
+        out = self.index()
+        h, = out['hardware']
+        self.assertEqual((h['origin'], h['label'], h['accuracy']), ('reference', 'made elsewhere, our circuit', None))
+        self.assertEqual(len(out['problems']), 1)
+
+    def test_the_archived_vivado_result_is_shown(self):
+        out = Library({'lab': self.root}).index(NOW)
+        got = {h['stage']: (h['luts'], h['flip_flops'], h['circuit_key']) for h in out['hardware']}
+        self.assertEqual(got, dict(placed_and_routed=(244, 270, '892310cee021|0'), synthesized=(245, 270, '892310cee021|0')))
+
 
 def analysis(folder, role='select', sha='b' * 64, **more):
     write(folder / 'analysis.json', dict(

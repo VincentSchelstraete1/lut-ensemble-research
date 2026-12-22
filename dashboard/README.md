@@ -62,13 +62,21 @@ To work on the pages with instant reload, keep `lutens dashboard` running, run `
 
 ## Show hardware results
 
-Save the output of `lutens cost` in a runs folder, named after the first 12 characters of the checkpoint hash (on the run's page, under Provenance):
+Three sources appear on the Hardware page by themselves, if they are in a runs folder:
 
-```bash
-lutens cost RUN > runs/hardware/CHECKPOINT_HASH.json
-```
+| Source | Shows |
+| --- | --- |
+| `lutens export RUN --out runs/rtl/NAME` | estimated LUTs, registers and clocks, with the parts of the circuit |
+| `lutens import JOB` | Vivado results, in `runs/hardware`. See [HARDWARE.md](../docs/HARDWARE.md) |
+| `lutens select` and `lutens explore` | estimated LUTs of every pruned ensemble |
 
-A file called `hardware*.json` inside a run folder works too. The record's own stage (`estimated`, `synthesized` or `placed_and_routed`) decides its marker, and each stage has its own Pareto line.
+A record says which weights and members it is about, and gets the accuracy of exactly that circuit: validation rows for a complete run, explore rows for a pruned one. If that was never measured, the accuracy stays unknown.
+
+- **Budgets** apply together. A circuit with an unknown value never meets a budget.
+- **Frontiers** can be drawn per stage, for one architecture against mixed ensembles, or per architecture. Estimates and measurements never share one.
+- **Parts** are shown apart from complete circuits. Only estimates are stacked, because measured parts need not add up.
+
+The output of `lutens cost`, saved as `runs/hardware/CHECKPOINT_HASH.json`, and a file called `hardware*.json` inside a run folder work too. The record's own stage (`estimated`, `synthesized` or `placed_and_routed`) decides its marker, and each stage has its own Pareto line.
 
 ## Extend it
 

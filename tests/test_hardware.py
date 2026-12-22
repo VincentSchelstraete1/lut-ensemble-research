@@ -42,7 +42,7 @@ class Reports(unittest.TestCase):
             # A missing row stays unknown.
             text = (SYNTH / 'logicnet_0_utilization_placed.rpt').read_text().replace('| DSPs ', '| DSPx ')
             Path(d, 'y.rpt').write_text(text)
-            self.assertIsNone(read_reports(Path(d, 'y.rpt')).dsps)
+            self.assertIsNone(read_reports(Path(d, 'y.rpt'), SYNTH / 'logicnet_0_timing_summary_routed.rpt').dsps)
 
 
 class Estimates(unittest.TestCase):

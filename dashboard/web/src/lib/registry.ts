@@ -96,10 +96,21 @@ export const HARDWARE_METRICS: Metric<Hardware>[] = [
   { key: 'flip_flops', label: 'Flip-flops', axis: 'Flip-flops', better: 'low', get: h => h.flip_flops, format: count },
   { key: 'dsps', label: 'DSPs', axis: 'DSPs', better: 'low', get: h => h.dsps, format: count },
   { key: 'brams', label: 'BRAMs', axis: 'BRAMs', better: 'low', get: h => h.brams, format: count },
+  { key: 'latency_cycles', label: 'Clocks', axis: 'Latency (clock cycles)', better: 'low', get: h => h.latency_cycles, format: count },
   { key: 'latency_ns', label: 'Latency', axis: 'Latency (ns)', better: 'low', get: h => h.latency_ns, format: v => (v === null ? '–' : `${decimal(v, 2)} ns`) },
   { key: 'fmax_mhz', label: 'Fmax', axis: 'Fmax (MHz)', better: 'high', get: h => h.fmax_mhz, format: v => (v === null ? '–' : `${count(v)} MHz`) },
   { key: 'throughput_per_s', label: 'Throughput', axis: 'Inferences per second', better: 'high', get: h => h.throughput_per_s, format: count },
 ]
+
+/** Parts of a circuit, in the order data flows. Members stay grey, so the cost of combining them stands out. */
+export const PARTS: Record<string, { label: string; color: string }> = {
+  input_alignment: { label: 'Input alignment', color: '#D5D1E0' }, input_registers: { label: 'Input registers', color: '#D5D1E0' },
+  neurons: { label: 'Neurons', color: '#A19BB5' }, member_registers: { label: 'Member registers', color: '#A19BB5' },
+  output_alignment: { label: 'Output alignment', color: '#6C6684' },
+  combiner: { label: 'Combiner', color: '#D1467F' },
+  'outside members and combiner': { label: 'Outside members and combiner', color: '#D5D1E0' },
+}
+export const partLabel = (key: string) => PARTS[key]?.label ?? key.replaceAll('_', ' ').replace(/^./, c => c.toUpperCase())
 
 export const STAGES: Record<Stage, { label: string; fill: 'hollow' | 'half' | 'solid'; note: string }> = {
   estimated: { label: 'Estimated', fill: 'hollow', note: 'From a formula, before any FPGA tool' },

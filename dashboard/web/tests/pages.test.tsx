@@ -54,8 +54,27 @@ test('a missing measurement is a dash, never zero', async () => {
   open('/hardware', index({ hardware: [hardware({ label: 'ours' })] }))
   const row = (await screen.findByText('ours')).closest('tr')!
   expect(within(row).getByText('100')).toBeTruthy()
-  expect(within(row).getAllByText('–')).toHaveLength(6)
+  expect(within(row).getAllByText('–')).toHaveLength(7)
   expect(within(row).queryByText('0')).toBeNull()
+})
+
+test('the hardware page keeps parts, complete circuits and budgets apart', async () => {
+  const whole = { circuit_key: 'c|0,1', components: { neurons: 90, combiner: 10 }, component_flip_flops: { combiner: 4 }, member_costs: [{ position: 1, architecture: 'neuralut', luts: 45, flip_flops: null }], flip_flops: 30 }
+  open('/hardware', index({ hardware: [hardware({ id: 'x', label: 'cheap', accuracy: 60, luts: 50 }), hardware({ id: 'y', label: 'full', ...whole }), hardware({ id: 'z', label: 'routed', origin: 'reference', stage: 'placed_and_routed', circuit_key: 'c|0,1', luts: 80, accuracy: null })] }))
+  const facts = within(await screen.findByRole('region', { name: 'Complete circuit' })), parts = within(screen.getByRole('region', { name: 'Parts' }))
+  expect(facts.getByText('100')).toBeTruthy()
+  expect(facts.queryByText('Combiner')).toBeNull()
+  expect(within(parts.getByText('Combiner').closest('tr')!).getByText('10')).toBeTruthy()
+  expect(within(parts.getByText('#1').closest('tr')!).getByText('–')).toBeTruthy()
+  expect(within(screen.getByRole('table', { name: 'Estimates against Vivado' })).getByText('+25.0%')).toBeTruthy()
+  expect(screen.getByText('This group does not have both kinds yet')).toBeTruthy()
+  const candidates = () => within(screen.getByRole('table', { name: 'Hardware candidates' }))
+  await userEvent.type(screen.getByLabelText('LUTs, at most'), '60')
+  expect([candidates().queryByText('full'), !!candidates().getByText('cheap')]).toEqual([null, true])
+  await userEvent.type(screen.getByLabelText('Flip-flops, at most'), '99')   // the cheap one does not know its registers
+  expect(candidates().queryByText('cheap')).toBeNull()
+  await userEvent.click(screen.getByRole('button', { name: 'Clear budgets' }))
+  expect(candidates().getByText('full')).toBeTruthy()
 })
 
 test('a run page says what was not recorded', async () => {

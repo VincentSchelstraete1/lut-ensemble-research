@@ -1,9 +1,9 @@
 /** Scientific figures shared by the pages and by Reports. */
 import { useMemo } from 'react'
-import { directBaselines, groups, modelNames, pareto, strategies, strategyCurve, summarize, type Table } from '../lib/analysis'
-import { AMOUNT, barChart, heatChart, INK, lineChart, sizeChart, SIGNED, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
+import { addsUp, directBaselines, frontiers, groups, modelNames, strategies, strategyCurve, summarize, type Resource, type Split, type Table } from '../lib/analysis'
+import { AMOUNT, barChart, heatChart, INK, lineChart, sizeChart, SIGNED, stackChart, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
 import { correlation, count, decimal } from '../lib/format'
-import { architecture, architectureOf, PAIR_MEASURES, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
+import { architecture, architectureOf, PAIR_MEASURES, partLabel, PARTS, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
 import type { Analysis, Epoch, Hardware, Num, PruningExperiment, Run, Stage } from '../lib/types'
 import { Figure, type FigureProps } from './Figure'
 
@@ -120,7 +120,9 @@ export function PruningCurve({ experiment, all, role, ...extra }: {
 }
 
 /** Accuracy against one resource. Frontiers are drawn per stage, because estimates and tool results differ in kind. */
-export function Tradeoff({ items, metric, log, limit, ...extra }: { items: Hardware[]; metric: Metric<Hardware>; log: boolean; limit: Num } & Extra) {
+const KINDS = { same: { label: 'one architecture', color: INK }, mixed: { label: 'mixed', color: architecture('Mixed').color } }
+
+export function Tradeoff({ items, metric, log, limit, split = 'stage', ...extra }: { items: Hardware[]; metric: Metric<Hardware>; log: boolean; limit: Num; split?: Split } & Extra) {
   const { option, table } = useMemo(() => {
     const shown = items.filter(h => h.accuracy !== null && metric.get(h) !== null && (!log || metric.get(h)! > 0))
     const keys = [...new Set(shown.map(h => `${h.architecture ?? ''}|${h.stage}`))].sort()
@@ -131,22 +133,39 @@ export function Tradeoff({ items, metric, log, limit, ...extra }: { items: Hardw
         dots: shown.filter(h => `${h.architecture ?? ''}|${h.stage}` === k).map(h => ({ x: metric.get(h)!, y: h.accuracy!, label: h.label, detail: `accuracy, ${h.accuracy_role} rows` })),
       }
     })
-    const stages = [...new Set(shown.map(h => h.stage))]
-    const best = new Set<string>()
-    const frontier = stages.map(s => {
-      const line = pareto(shown.filter(h => h.stage === s), metric)
-      line.forEach(h => best.add(h.id))
-      return { name: `Pareto, ${STAGES[s].label.toLowerCase()}`, points: line.map(h => [metric.get(h)!, h.accuracy!] as [number, number]) }
+    const lines = frontiers(shown, metric, split), best = new Set(lines.flatMap(l => l.line.map(h => h.id)))
+    const frontier = lines.map(({ stage, key, line }) => {
+      const mixed = key.includes('+'), who = split === 'stage' ? null : split === 'kind' ? KINDS[key as 'same' | 'mixed'] : { label: mixed ? key.split('+').map(k => architecture(k).label).join(' + ') : architecture(key).label, color: architecture(mixed ? 'Mixed' : key).color }
+      return {
+        name: `Frontier, ${who ? `${who.label}, ` : ''}${STAGES[stage].label.toLowerCase()}`, color: who?.color, dashed: stage === 'estimated' && lines.some(l => l.stage !== 'estimated'),
+        points: line.map(h => [metric.get(h)!, h.accuracy!] as [number, number]),
+      }
     })
     const table: Table = {
       columns: ['Circuit', 'Stage', metric.axis, 'Accuracy (%)', 'Accuracy rows', 'On frontier'],
       rows: shown.map(h => [h.label, STAGES[h.stage].label, metric.get(h), h.accuracy, h.accuracy_role, best.has(h.id) ? 'yes' : 'no']),
     }
     return { option: tradeoffChart({ series, frontier, x: metric.axis, y: 'Accuracy (%)', log, limit, formatX: v => (metric.key === 'latency_ns' ? decimal(v, 2) : count(v)), formatY: v => `${Number(v.toFixed(2))}%` }), table }
-  }, [items, metric, log, limit])
-  return <Figure name={`accuracy-${metric.key}`} title={`Accuracy against ${metric.label === 'LUTs' ? 'LUTs' : metric.label.toLowerCase()}`} smoke={items.some(h => h.smoke)} option={option} table={table} height={400} {...extra} />
+  }, [items, metric, log, limit, split])
+  return <Figure name={`accuracy-${metric.key}`} title={`Accuracy against ${{ luts: 'LUTs', dsps: 'DSPs', brams: 'BRAMs', fmax_mhz: 'Fmax', latency_cycles: 'latency in clocks' }[metric.key] ?? metric.label.toLowerCase()}`} smoke={items.some(h => h.smoke)} option={option} table={table} height={400} {...extra} />
 }
 
+/** Where the resources of complete circuits go. Takes only circuits whose parts add up. */
+export function CostParts({ items, resource, ...extra }: { items: Hardware[]; resource: Resource } & Extra) {
+  const { option, table } = useMemo(() => {
+    // Runs with other budgets can share a label. Their folder tells them apart.
+    const names = items.map(h => (h.run && items.some(o => o !== h && o.label === h.label) ? `${h.label}, ${h.run.split('~').slice(1).join('/')}` : h.label))
+    const parts = items.map(h => new Map(addsUp(h, resource)!)), used = [...new Set(parts.flatMap(p => [...p.keys()]))]
+    const order = Object.keys(PARTS), at = (k: string) => (order.indexOf(k) + 1 || order.length + 1)
+    const keys = used.sort((a, b) => at(a) - at(b)), unit = resource === 'luts' ? 'LUTs' : 'Flip-flops'
+    const table: Table = {
+      columns: ['Circuit', `Complete circuit (${unit})`, ...keys.map(partLabel), 'Combiner share (%)'],
+      rows: items.map((h, i) => [names[i], h[resource], ...keys.map(k => parts[i].get(k) ?? null), h[resource] ? (100 * (parts[i].get('combiner') ?? 0)) / h[resource]! : null]),
+    }
+    return { option: stackChart({ names, x: unit, parts: keys.map(k => ({ name: partLabel(k), color: PARTS[k]?.color ?? TRAIN, values: parts.map(p => p.get(k) ?? 0) })) }), table }
+  }, [items, resource])
+  return <Figure name={`parts-${resource}`} title={`Where the ${resource === 'luts' ? 'LUTs' : 'flip-flops'} go`} smoke={items.some(h => h.smoke)} option={option} table={table} height={96 + 34 * items.length} exportSize={[680, 110 + 34 * items.length]} {...extra} />
+}
 
 /* ---- One analyzed ensemble. All on selection rows. ---- */
 

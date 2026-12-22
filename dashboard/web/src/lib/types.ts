@@ -42,7 +42,12 @@ export interface PruningExperiment {
 export type Stage = 'estimated' | 'synthesized' | 'placed_and_routed'
 export interface Hardware {
   id: string; source: string; file: string; stage: Stage; scope: string | null; method: string | null
-  part: string | null; clock_period_ns: Num; components: Record<string, Num>; verified: boolean; notes: string[]
+  part: string | null; clock_period_ns: Num; verified: boolean; notes: string[]; excludes: string[]
+  /** Parts explain a circuit. They are never compared with circuits, and measured parts need not add up. */
+  components: Record<string, Num>; component_flip_flops: Record<string, Num>
+  member_costs: { position: number; architecture: string | null; luts: Num; flip_flops: Num }[]
+  /** Equal for every record of the same trained weights and kept members. */
+  circuit_key: string | null; architectures: string[]; chosen_by: string[]
   origin: 'experiment' | 'reference'; run: string | null; experiment: string | null; members: Num
   architecture: string | null; label: string; smoke: boolean; accuracy: Num
   accuracy_role: 'validation' | 'explore' | null; luts: Num; flip_flops: Num; dsps: Num; brams: Num

@@ -13,7 +13,8 @@ export function run(over: Partial<Run> = {}): Run {
 export function hardware(over: Partial<Hardware> = {}): Hardware {
   return {
     id: 'h', label: 'h', origin: 'experiment', run: null, architecture: 'neuralut', stage: 'estimated', smoke: false, accuracy: 70, accuracy_role: 'validation',
-    luts: 100, flip_flops: null, dsps: null, brams: null, latency_ns: null, fmax_mhz: null, throughput_per_s: null, components: {}, ...over,
+    luts: 100, flip_flops: null, dsps: null, brams: null, latency_cycles: null, latency_ns: null, fmax_mhz: null, throughput_per_s: null, components: {}, component_flip_flops: {}, member_costs: [],
+    scope: 'circuit', architectures: ['neuralut'], chosen_by: [], circuit_key: null, verified: false, notes: [], excludes: [], part: null, clock_period_ns: null, ...over,
   } as unknown as Hardware
 }
 export const index = (over: Partial<Index> = {}): Index => ({

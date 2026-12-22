@@ -11,6 +11,8 @@
   cost      hardware report of a trained ensemble (estimated LUTs by default)
   export    write the Verilog of a trained, possibly pruned ensemble
   simulate  compare exported Verilog with the trained network, bit for bit
+  vivado    write a folder that a machine with Vivado can synthesize, place and route
+  import    read the Vivado reports of such a folder into hardware records
   time      measure training speed on synthetic data and extrapolate
   dashboard show experiments in the browser (read-only)
 """
@@ -32,6 +34,7 @@ from .config import SMOKE_EPOCHS, run_config
 from .data import roles
 from .device import CHOICES, ROOT, provenance, setup
 from .hardware import BACKENDS
+from .hardware.job import PART, STRATEGY
 from .models.ensemble import build, member_ids
 from .runs import open_run
 from .train import dump, evaluate, make_optimizer, resume_run, train_run
@@ -126,6 +129,18 @@ def parser():
 
     q = add('simulate', 'verify exported Verilog')
     q.add_argument('circuits', type=Path, nargs='+', help='directories written by lutens export')
+
+    q = add('vivado', 'prepare Vivado', data=False)
+    q.add_argument('circuit', type=Path, help='directory written by lutens export')
+    q.add_argument('--clocks', type=float, nargs='+', default=[1.0], metavar='NS',
+                   help='clock targets in ns, each one a full run. Default 1.0, as in the archived LogicNet-S reports.')
+    q.add_argument('--part', default=PART)
+    q.add_argument('--strategy', default=STRATEGY, help='synthesis strategy')
+    q.add_argument('--out', type=Path, required=True, help='new directory')
+
+    q = add('import', 'read Vivado reports', data=False)
+    q.add_argument('jobs', type=Path, nargs='+', help='folders of lutens vivado that came back with results')
+    q.add_argument('--out', type=Path, default=Path('runs/hardware'), help='default runs/hardware, where the dashboard looks')
 
     q = add('time', 'measure speed', data=False)
     q.add_argument('--config', type=Path, nargs='+', required=True, help='baseline files in configs/')
@@ -264,6 +279,23 @@ def main(argv=None):
             n = r['checked']
             print(f'{path}: OK, {sum(r["inputs"].values()):,} inputs {r["inputs"]}, {n["member_codes"]:,} member codes, '
                   f'{n["table_entries"]:,} table entries, latency {n["latency_cycles"]} clocks')
+    elif args.command == 'vivado':
+        from .hardware.job import write_job
+        job = write_job(args.circuit, args.out, args.clocks, args.part, args.strategy)
+        print(f'{args.out}: {job["circuit"]["label"]}, members {job["circuit"]["kept_members"]}, '
+              f'{len(args.clocks)} clock target(s), RTL {"verified" if job["functionally_verified"] else "NOT verified, run lutens simulate first"}.\n'
+              'Nothing was synthesized. Copy the folder to a machine with Vivado and run there: '
+              'vivado -mode batch -source run.tcl')
+    elif args.command == 'import':
+        from .hardware.job import comparison, import_job, save_reports
+        for path in args.jobs:
+            reports, missing = import_job(path)
+            if missing:
+                print(f'{path}: no finished result for {", ".join(missing)} ns')
+            if reports:
+                files = save_reports(reports, args.out)
+                print(f'{path}: {len(files)} records in {args.out}\n'
+                      + comparison(json.loads((path / 'job.json').read_text()), reports))
     elif args.command == 'time':
         if args.out and args.out.exists():
             p.error(f'{args.out} exists')

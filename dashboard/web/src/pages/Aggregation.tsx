@@ -18,7 +18,7 @@ export function Aggregation() {
   })), [pruning])
   const measured = new Set(rows.map(r => r.p.combiner))
   const known = [...COMBINERS, ...[...measured].filter(c => !COMBINERS.some(k => k.key === c)).map(c => ({ key: c, label: c, note: 'Found in the experiments', ready: true }))]
-  const overhead = hardware.filter(h => h.components.combiner !== undefined && h.components.combiner !== null)
+  const overhead = hardware.filter(h => h.stage === 'estimated' && h.components.combiner !== undefined && h.components.combiner !== null)
   return (
     <Page title="Aggregation" lead="How member scores become one prediction, with and without pruning.">
       <div className="bento">

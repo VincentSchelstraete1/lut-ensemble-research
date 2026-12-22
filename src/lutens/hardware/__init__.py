@@ -48,6 +48,7 @@ class HardwareReport:
     functionally_verified: bool = False    # True only after the RTL matched the model bit for bit
     notes: list = field(default_factory=list)
     files: dict = field(default_factory=dict)        # report file -> SHA-256
+    circuit: dict = field(default_factory=dict)      # which design: checkpoint, kept members, hash of circuit.v
 
     def __post_init__(self):
         if self.stage not in STAGES or self.scope not in SCOPES:

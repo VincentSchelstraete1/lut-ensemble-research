@@ -4,7 +4,8 @@
 |---|---|
 | Estimated cost | works, checked against one real circuit |
 | Verilog for full, pruned and mixed ensembles | works, verified in simulation |
-| Synthesis, clock speed, measured cost | **not done.** Needs Vivado |
+| Job folders for Vivado, and reading the results | ready, tested with stand-ins for Vivado's commands |
+| Synthesis, clock speed, measured cost | **not done.** No job has been run in Vivado yet |
 
 ## Export and verify
 
@@ -31,6 +32,77 @@ every clock. In a mixed ensemble, shallow members wait in extra registers.
 
 **Refused.** Combiners other than sum and mean, and pools of separately trained runs. Their scores have
 different scales, and how to align them in hardware is an open research choice.
+
+## Synthesize, place and route
+
+This computer has no Vivado, so a job is a folder that you copy to a machine that has it.
+
+```bash
+lutens vivado runs/rtl/my-run-k3 --clocks 1.0 1.5 2.0 --out runs/vivado/my-run-k3
+```
+
+There, inside the folder:
+
+```bash
+vivado -mode batch -source run.tcl
+```
+
+Copy the folder back, then:
+
+```bash
+lutens import runs/vivado/my-run-k3
+```
+
+The folder needs nothing else from this repository. Every clock target is a complete run. If one fails, the
+others continue, and starting the script again repeats only what is missing. `import` prints estimate and
+measurement side by side and writes one record per stage and target to `runs/hardware`, where the dashboard
+finds it.
+
+| Setting | Default | From |
+|---|---|---|
+| Part | `xcvu9p-flgb2104-2-i` | AmigoLUT, and the archived reports |
+| Synthesis | `Flow_PerfOptimized_high`, out of context, **retiming on** | [vivadocompile.tcl](https://github.com/maltanar/oh-my-xilinx/blob/master/vivadocompile.tcl), which the original `synthesis.py` calls |
+| Implementation | Vivado's defaults, up to routing | the same file |
+| Clock target | 1 ns | the archived reports. Choose several for your own results |
+
+We read today's version of that file. The version used for the archive in 2024 is not recorded, and neither is
+the exact Vivado version of every published number. Use Vivado 2020.1 to repeat the archive, 2020.2 for the paper.
+
+**`import` refuses** a changed design, script or constraint, reports of another design, part, clock or job, a
+report that was not written after routing, and replacing an existing record by a different one.
+
+**Fmax** is 1000 / (target − slack) of one run, not a frequency search. A failed hold check gives no Fmax. A
+pulse-width limit below Fmax is noted. Out of context there are no pins and no limit of the clock network, so a
+real design can be slower.
+
+**Not known until the first real run:** whether every Tcl command behaves as expected in your Vivado version, and
+whether its hierarchical report keeps the module borders. If it does not, the parts stay unknown and the complete
+circuit is unaffected.
+
+## The archived LogicNet-S
+
+The authors' weights can be exported like a run of our own. Nothing else can be done with them: they come without
+the rows they were trained on, so they are never scored.
+
+```bash
+lutens export reference/logicnets/archived/jscs_synth_test --out runs/rtl/archived-logicnet-s
+```
+
+```bash
+lutens vivado runs/rtl/archived-logicnet-s --out runs/vivado/archived-logicnet-s
+```
+
+| | LUTs | Flip-flops | Fmax |
+|---|---|---|---|
+| Archived, synthesized | 245 | 270 | |
+| Archived, placed and routed | 244 | 270 | 1,424 MHz |
+| Our design, estimated | 248 | 270 | |
+| Our design, Vivado | **not run** | | |
+
+The two circuits contain the same logic, as far as it can be checked without Vivado. Our design needs 193, 16, 20
+and 6 functions of 6, 5, 4 and 3 inputs. The archived report lists exactly 193, 16, 20 and 6 LUTs of those sizes.
+Only the smallest differ: 13 functions of one or two inputs, where Vivado kept 10. So the reports do belong to the
+checkpoint stored next to them, and the result to expect is about 245 LUTs.
 
 ## What the simulation proves
 
@@ -68,8 +140,8 @@ power and the raw-input quantizer are outside the simulation.
 | Stage | Source | Available |
 |---|---|---|
 | `estimated` | formula over the trained network | yes: LUTs only |
-| `synthesized` | Vivado report after synthesis | reader only |
-| `placed_and_routed` | Vivado report after routing | reader only |
+| `synthesized` | Vivado report after synthesis | the archived circuit only |
+| `placed_and_routed` | Vivado report after routing | the archived circuit only |
 
 Every report has fields for LUTs, flip-flops, DSPs, BRAMs, latency, throughput and Fmax. A value that
 is not known is `null`, never 0. `lutens cost` fills in LUTs only. With `--backend rtl` it also counts the
@@ -91,8 +163,7 @@ never gets the accuracy of the full run.
 **One check against a real circuit.** For the archived LogicNet-S checkpoint the estimate is 248 LUTs.
 Its archived reports say 245 after synthesis and 244 after placement. Counting every neuron gives 330.
 This is a single small network, so it does not show that the estimate is accurate for NeuraLUT, PolyLUT
-or ensembles. It assumes that the reports belong to the checkpoint stored next to them. The registers of our
-RTL for the same checkpoint are 270, exactly the number in the report.
+or ensembles. The registers of our RTL for the same checkpoint are 270, exactly the number in the report.
 
 **Expect overestimates for large neurons.** PolyLUT-XS with 4 members is estimated at 43,208 LUTs,
 because the formula treats every table as random. Vivado can simplify learned tables a lot, by an
@@ -109,6 +180,7 @@ The original files are unchanged. The new code avoids these:
 | LUTCost formula | gives 0 LUTs for 4 input bits, fractions below 6 | one LUT per output bit up to 6 bits |
 | `synthesis.py` | unreadable report values become 0 | stay unknown |
 | `synthesis.py` | reports Fmax 0 when the timing slack is exactly 0 | computed normally |
+| `vivadocompile.tcl` | does not check whether synthesis or routing succeeded | stops, and says which step failed |
 
 ## Why member costs do not add up to the ensemble cost
 
@@ -136,10 +208,8 @@ Run on small random models, with their files unchanged except where noted:
 1. **Tables.** Done.
 2. **Verilog from tables.** Done: `hardware/circuit.py` and `verilog.py`, for all architectures.
 3. **Bit-exact check.** Done: `hardware/simulate.py`.
-4. **Reproduce a known circuit.** Synthesize the archived LogicNet-S and compare with its reports
-   (Vivado 2020.1, 244 LUTs, 270 flip-flops, Fmax 1,424 MHz).
-5. **Ensembles in Vivado.** Paper settings: Vivado 2020.2, part `xcvu9p-flgb2104-2-i`, strategy
-   `Flow_PerfOptimized_high`, out-of-context. Record routed results at several clock targets.
+4. **Reproduce a known circuit.** Job prepared, see above. Run it first: it shows whether the flow is right.
+5. **Ensembles in Vivado.** One job per circuit, at several clock targets.
 6. **Correct the estimator** with those results, per architecture.
 
-Steps 4 to 6 need a machine with Vivado. Tool results become a backend: see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), section 4.
+Steps 4 to 6 need a machine with Vivado. For another tool, add a backend: see [DEVELOPER_GUIDE.md](DEVELOPER_GUIDE.md), section 4.

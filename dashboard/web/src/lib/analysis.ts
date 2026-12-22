@@ -1,5 +1,5 @@
 /** Pure functions behind the pages. They summarize saved numbers and never invent one. */
-import type { Analysis, Hardware, Index, Num, PruningExperiment, PruningResult, Run } from './types'
+import type { Analysis, Hardware, Index, Num, PruningExperiment, PruningResult, Run, Stage } from './types'
 import type { Metric } from './registry'
 import { count } from './format'
 
@@ -172,6 +172,7 @@ export function hardwareGroup(h: Hardware, index: Pick<Index, 'runs' | 'pruning'
     const p = index.pruning.find(x => x.id === h.experiment)
     return p ? { key: `explore|${p.protocol}|${p.explore_rows}|${p.smoke}`, label: `Pruned, ${count(p.explore_rows)} explore rows${p.smoke ? ', smoke' : ''}` } : null
   }
+  if (h.accuracy === null) return null   // such as a pruned circuit that was never measured
   const r = index.runs.find((x): x is Run => x.id === h.run && x.status !== 'unreadable')
   return r ? { key: r.cohort, label: `Whole runs, ${cohorts([r])[0].label}` } : null
 }
@@ -184,6 +185,63 @@ export function pareto(items: Hardware[], metric: Metric<Hardware>): Hardware[] 
     const cost = sign * metric.get(o)! - sign * metric.get(h)!, gain = o.accuracy! - h.accuracy!
     return cost <= 0 && gain >= 0 && (cost < 0 || gain > 0)
   })).sort((a, b) => metric.get(a)! - metric.get(b)!)
+}
+
+/** Whether all members share one architecture. Null when the record does not say. */
+export const kindOf = (h: Pick<Hardware, 'architectures'>): 'same' | 'mixed' | null => (h.architectures.length ? (h.architectures.length > 1 ? 'mixed' : 'same') : null)
+
+/** What gets its own frontier. Stages always do, because an estimate cannot beat a measurement. */
+export type Split = 'stage' | 'kind' | 'architecture'
+export function frontiers(items: Hardware[], metric: Metric<Hardware>, split: Split): { stage: Stage; key: string; line: Hardware[] }[] {
+  const found = new Map<string, Hardware[]>()
+  for (const h of items) {
+    const key = split === 'stage' ? '' : split === 'kind' ? kindOf(h) : h.architectures.length ? h.architectures.join('+') : null
+    if (key !== null) found.set(`${h.stage}|${key}`, [...(found.get(`${h.stage}|${key}`) ?? []), h])
+  }
+  return [...found].sort(([a], [b]) => a.localeCompare(b)).map(([k, own]) => ({ stage: k.split('|')[0] as Stage, key: k.split('|')[1], line: pareto(own, metric) }))
+}
+
+/** Whether a circuit stays within every budget. An unknown value cannot be said to fit. */
+export function fits(h: Hardware, budgets: { metric: Metric<Hardware>; limit: number }[]): boolean {
+  return budgets.every(({ metric, limit }) => { const v = metric.get(h); return v !== null && (metric.better === 'low' ? v <= limit : v >= limit) })
+}
+
+/** The most accurate circuit of each kind within the cost of every circuit on either frontier, per stage. */
+export function sameAgainstMixed(items: Hardware[], metric: Metric<Hardware>): { stage: Stage; budget: number; same: Hardware | null; mixed: Hardware | null }[] {
+  const lines = frontiers(items, metric, 'kind')
+  return [...new Set(lines.map(l => l.stage))].flatMap(stage => {
+    const own = (kind: string) => lines.find(l => l.stage === stage && l.key === kind)?.line ?? []
+    const same = own('same'), mixed = own('mixed')
+    if (!same.length || !mixed.length) return []
+    const best = (line: Hardware[], limit: number) => line.filter(h => fits(h, [{ metric, limit }])).sort((a, b) => b.accuracy! - a.accuracy!)[0] ?? null
+    const budgets = [...new Set([...same, ...mixed].map(h => metric.get(h)!))].sort((a, b) => a - b)
+    return budgets.map(budget => ({ stage, budget, same: best(same, budget), mixed: best(mixed, budget) }))
+  })
+}
+
+export type Resource = 'luts' | 'flip_flops'
+export const partsOf = (h: Hardware, resource: Resource) => (resource === 'luts' ? h.components : h.component_flip_flops)
+/** Parts that make up the whole circuit exactly, or null. Only then may they be stacked into one bar. */
+export function addsUp(h: Hardware, resource: Resource): [string, number][] | null {
+  const parts = Object.entries(partsOf(h, resource)).filter(([k]) => !k.includes('not in total')), total = h[resource]
+  if (total === null || !parts.length || parts.some(([, v]) => v === null)) return null
+  return Math.abs(parts.reduce((s, [, v]) => s + v!, 0) - total) < 0.5 ? (parts as [string, number][]) : null
+}
+
+/** One record per circuit. The same circuit can be listed once with the run and once with a pruning experiment. */
+export const eachOnce = (items: Hardware[]) => {
+  const seen = new Set<string>()
+  return items.filter(h => { const k = `${h.circuit_key ?? h.id}|${h.stage}|${h.clock_period_ns}`; return !seen.has(k) && !!seen.add(k) })
+}
+
+/** Vivado results next to the estimate for the same weights and members. */
+export function againstEstimate(items: Hardware[]): { tool: Hardware; estimate: Hardware }[] {
+  const whole = items.filter(h => h.scope === 'circuit' && h.circuit_key)
+  return whole.filter(h => h.stage !== 'estimated').flatMap(tool => {
+    const same = whole.filter(h => h.stage === 'estimated' && h.circuit_key === tool.circuit_key)
+    const estimate = same.find(h => h.flip_flops !== null) ?? same[0]
+    return estimate ? [{ tool, estimate }] : []
+  })
 }
 
 /* ---- Export ---- */

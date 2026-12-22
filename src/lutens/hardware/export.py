@@ -4,6 +4,8 @@
   circuit.json        checkpoint, kept members, ports, latency, and the hash of circuit.v
   cost.json           estimated cost of the complete circuit, with its parts listed apart
   verification.json   written by `lutens simulate`: what was compared, or why it failed
+
+`lutens vivado` (job.py) turns such a directory into a folder for a machine with Vivado.
 """
 import dataclasses
 import hashlib
@@ -44,10 +46,11 @@ def export(path, out, positions=None, combiner='sum', winner=False):
     run, out = open_run(path), Path(out)
     circuit = build_circuit(run.model(), positions, combiner, winner)
     text = verilog(circuit)
+    archived = dict(archived=True) if run.archived else {}
     out.mkdir(parents=True, exist_ok=False)
     (out / 'circuit.v').write_text(text)
     dump(out / 'circuit.json', dict(
-        kind='lutens-circuit', run=dict(path=str(run.path.resolve()), sha256=run.checkpoint_sha256, label=run.label),
+        kind='lutens-circuit', run=dict(path=str(run.path.resolve()), sha256=run.checkpoint_sha256, label=run.label, **archived),
         smoke=run.config['smoke'], trained_members=len(run.config['specs']),
         kept_members=[m.position for m in circuit.members], combiner=combiner, **describe(circuit, text),
         **provenance('cpu')))
