@@ -1,0 +1,37 @@
+# full history -> this repository
+3eaeb444dfcf e8e54ac1102f source/neuralut
+26260fb3ab68 4d7e62bf59f8 source/logicnets
+6ca2a186786b 81fcf60ae34f source/polylut
+b80970eeddaa 99a18973b55c Run hybrid JSC on CPU and verify batched NeuraLUT projections against original arithmetic
+0792124aa512 8e9f9ae0b04f Freeze JSC splits and run validation-selected hybrid ensembles with replayable evidence
+0290617d5c7b 6a70412e29f4 Guard holdout separation, quantizer settings, selection and checkpoint replay
+89974c75a249 7e91276ea4eb Mark independently replayed JSC XS4 baseline ready for scientific review
+668ddb07295f e7d50e9b9a11 Verify larger JSC ensembles and run the archived MNIST NeuraLUT architecture with separate validation
+c3ae8d868119 36967ad4024c Audit holdout predictions against raw labels and verify HGCal Earth mover distance units
+e3f5780b1bdc e89ef8d29c17 Document measured baselines, matched validation controls and independent replay evidence
+1085f42c6ba8 1f4fd5acb486 Distinguish pilot exposure and post-hoc controls from prospective comparisons
+57275d2ecdb7 45a2802c5cfb Expose hybrid JSC member scores and validate physical subsets and software LUT codes
+8bae3ab9afd2 ffa428cf0645 Separate four JSC roles and pair XS optimization budgets, costs and pruning diagnostics
+e4336e2a40d9 a0a4e328d10b Exercise nonconstant smoke outputs and check a physical greedy subset on each selection batch
+ddf317f6aa20 821b6567dc5e Record prospective decision gates, independent smoke audit and LogicNet and RTL gaps
+d5c2ea153173 aa30ef579851 Separate frozen pruning and exploration, score ties fairly and compare XS4, XS8 and XS16 subsets
+8898131406bc d4d0db9e569f Update gitignore
+9338cf688308 72ac6f0ea611 Verify v3 runs independently and guard held-out rows, aggregation and library source
+ee600845d6f6 c8693251cbb2 Document the baseline audit, reproduction procedure and a code-level learning guide
+3113ccf75a85 85fdcf2e1e31 Ignore local proposal drafts so runs record a clean tree
+f842964f6cb9 50c0b6926427 Run the study on the CERNBox JSC file with the archived recipe and a single-member baseline
+f89707818461 a2caffa30469 Document the CERNBox dataset, recipe options, convergence experiment and baseline matrix
+5c2aeb891b0b 7349a814295d Join LogicNets history (26260fb3) and import its JSC sources unmodified under reference/
+35e3e5179d60 1acd0c28a147 Join PolyLUT history (6ca2a186) and import its JSC sources unmodified under reference/
+35a366026828 2e8f5a426863 Add lutens models: shared ensemble shell plus NeuraLUT, LogicNets and PolyLUT members
+79150b7e64df f9176a55281c Add lutens data protocols, training, score files, selection, combiners, hardware estimate and CLI
+0a3ede5d53b7 eb24c220dd51 Use warmed-up models in tests, so degenerate constant outputs cannot hide errors
+43ee9cbe5889 38be8fddf70f Record the 100-epoch budget decision and the convergence evidence behind it
+ed6f5d43a7aa b21365c79043 Restore the proven test warm-up and quiet a PyTorch 1.13 warning in the CLI
+7c0b77d8fb34 0679d51e0ade Add hardware backend registry, developer guide with tested examples, and usage docs
+f7640285b001 ede59ec99f0c Merge the 100-epoch budget decision from vincent/baseline-reproduction
+9a1c690aaa05 e1a56c0cdf14 Document running, hardware estimates and roadmap, and current status
+5cf23e0ec136 b03034df6902 Explain the sparse checkout and correct a count in the status page
+e3c43695595d 1fc0a02d41f9 Let the study.py regression test find the dataset wherever it is configured
+e286e05a4230 c5dc6ae89712 Add a local read-only research dashboard
+88665b141a8a f78fe0954697 Add lutens dashboard to start the dashboard and open the browser

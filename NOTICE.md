@@ -15,6 +15,14 @@ in branches of the same project. Original file headers are kept.
 | `src/lutens/models/polylut.py` | port of the PolyLUT neuron | yes: device handling, shared table code |
 | `src/lutens/data.py`, `train.py`, `metrics.py`, `select/controls.py` | restructured from `examples/jet_substructure/` | yes |
 
-The git history contains all three source lines, tagged `source/neuralut`, `source/logicnets`,
-`source/polylut` and `source/study`. For line authorship use the original path, for example
-`git blame source/polylut -- src/logicnets/nn.py`.
+The first commit holds the existing code as it was imported. Its authors, and who wrote which line, are in the full
+history: [m7tapia/logicnets](https://github.com/m7tapia/logicnets), and the original projects
+[LogicNets](https://github.com/Xilinx/logicnets), [PolyLUT](https://github.com/MartaAndronic/PolyLUT) and
+[NeuraLUT](https://github.com/MartaAndronic/NeuraLUT).
+
+Commit numbers in this file, in the documents and in experiment records refer to that full history, or to the
+author's local copy of it. [docs/commit-map.txt](docs/commit-map.txt) translates them to this repository. Old
+training outputs, model files and examples that the project does not use are left out.
+
+The tags `source/neuralut`, `source/logicnets` and `source/polylut` hold the imported sources, and `source/study`
+the NeuraLUT study. The tests compare the frozen code with them.

@@ -13,14 +13,14 @@ def tree(ref):
 
 class Frozen(unittest.TestCase):
     def test_study_code_and_library(self):
-        if not tree('f8970781'):
+        if not tree('source/study'):
             self.skipTest('history not available')
-        p = subprocess.run(['git', '-C', str(ROOT), 'diff', '--stat', 'f8970781', '--', 'src/logicnets',
+        p = subprocess.run(['git', '-C', str(ROOT), 'diff', '--stat', 'source/study', '--', 'src/logicnets',
                             'examples', 'evidence'], capture_output=True, text=True)
         self.assertEqual(p.stdout, '')
 
     def test_reference_sources(self):
-        for arch, commit in (('logicnets', '26260fb3'), ('polylut', '6ca2a186')):
+        for arch, commit in (('logicnets', 'source/logicnets'), ('polylut', 'source/polylut')):
             if not tree(commit):
                 self.skipTest('history not available')
             self.assertEqual(tree(f'HEAD:reference/{arch}/src/logicnets'), tree(f'{commit}:src/logicnets'))
