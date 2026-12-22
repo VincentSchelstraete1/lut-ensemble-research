@@ -3,6 +3,8 @@
 While a run is unfinished, `last.pt` holds everything needed to continue after its latest epoch:
 weights, optimizer, schedule and the state of every random generator in use. On the same machine a
 resumed run is therefore equal to an uninterrupted one. The file is deleted when the run is complete.
+
+A fine-tuning run also holds `start.pt`, the pruned weights it began with. See finetune.py.
 """
 import contextlib
 import fcntl
@@ -237,9 +239,11 @@ def fit(model, t, train, checkpoint, out, config=None, resume=False):
     return time.monotonic() - start
 
 
-def train_run(config, out, device, data_path=None):
-    """Train from scratch into a new directory `out` and return its record."""
+def train_run(config, out, device, data_path=None, start=None):
+    """Train into a new directory `out` and return its record: from scratch, or from the weights of the model `start`."""
     out = Path(out)
+    if (start is None) == ('start' in config):
+        raise ValueError('A model to start from and its description belong together')
     if out.exists():
         raise FileExistsError(f'{out} exists. To continue a stopped run: lutens resume {out}')
     record = dict(kind='lutens-run', status='running', config=config, **provenance(device),
@@ -248,6 +252,9 @@ def train_run(config, out, device, data_path=None):
                   selection='first epoch with the highest checkpoint-role tie-split accuracy')
     out.mkdir(parents=True)
     with only_process(out):
+        if start is not None:
+            torch.save({k: v.cpu() for k, v in start.state_dict().items()}, out / 'start.pt')
+            record['start_sha256'] = file_hash(out / 'start.pt')
         save_record(out, record)
         return _train(record, out, device, data_path, resume=False)
 
@@ -284,6 +291,12 @@ def _train(record, out, device, data_path, resume):
     try:
         data = load(config['protocol'], ['train', 'checkpoint'], config['smoke'], data_path)
         model = build(config['specs'], config['seed'], config['layout']).to(device)
+        if 'start' in config:
+            if file_hash(out / 'start.pt') != record['start_sha256']:
+                raise ValueError(f'{out}/start.pt changed after this run was started')
+            model.load_state_dict(torch.load(out / 'start.pt', map_location='cpu', weights_only=True), strict=True)
+            record['start_checkpoint'] = evaluate(model, data['checkpoint'].x.to(device), data['checkpoint'].y.to(device),
+                                                  config['training']['aggregation'])
         seconds = fit(model, config['training'], data['train'], data['checkpoint'], out, config, resume)
         saved = torch.load(out / 'best.pt', map_location='cpu', weights_only=True)
         n = len(data['train'].y)

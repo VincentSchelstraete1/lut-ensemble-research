@@ -1,6 +1,6 @@
 /** Scientific figures shared by the pages and by Reports. */
 import { useMemo } from 'react'
-import { addsUp, directLine, frontiers, groups, modelNames, strategies, strategyCurve, summarize, type Resource, type Split, type Table } from '../lib/analysis'
+import { addsUp, directLine, fineTuned, frontiers, groups, modelNames, strategies, strategyCurve, summarize, tunedName, type Resource, type Split, type Table } from '../lib/analysis'
 import { AMOUNT, barChart, heatChart, INK, lineChart, sizeChart, SIGNED, stackChart, tradeoffChart, TRAIN, type DotSeries, type Line } from '../lib/charts'
 import { correlation, count, decimal } from '../lib/format'
 import { architecture, architectureOf, PAIR_MEASURES, partLabel, PARTS, selector, sizeColor, STAGES, type Metric } from '../lib/registry'
@@ -95,8 +95,8 @@ export function RunCurve({ run, epochs, kind, ...extra }: { run: Run; epochs: Ep
 }
 
 /** Accuracy against the number of kept members, per strategy, with directly trained ensembles beside it. */
-export function PruningCurve({ experiment, all, role, ...extra }: {
-  experiment: PruningExperiment; all: PruningExperiment[]; role: 'explore' | 'select'
+export function PruningCurve({ experiment, all, runs, role, ...extra }: {
+  experiment: PruningExperiment; all: PruningExperiment[]; runs: Run[]; role: 'explore' | 'select'
 } & Extra) {
   const { option, table } = useMemo(() => {
     const get = (r: { explore: { accuracy: Num } | null; select: { accuracy: Num } | null }) => r[role]?.accuracy ?? null
@@ -109,13 +109,19 @@ export function PruningCurve({ experiment, all, role, ...extra }: {
       trend: points.map(p => ({ x: p.keep, y: p.value, low: p.n > 1 ? p.low : null, high: p.n > 1 ? p.high : null })),
     }))
     if (direct.length) series.push({ name: 'Trained directly', color: INK, symbol: 'diamond', trend: line.map(t => ({ x: t.keep, y: t.mean, low: null, high: null })), dots: direct.map(b => ({ x: b.keep, y: b.accuracy!, label: b.label, detail: 'trained at this size' })) })
-    const sizes = [...new Set([...curves.flatMap(c => c.points.map(p => p.keep)), ...direct.map(b => b.keep)])].sort((a, b) => a - b)
+    const tuned = role === 'explore' ? fineTuned(experiment, all, runs).filter(t => t.accuracy !== null) : []
+    const named = tuned.map(t => ({ ...t, name: tunedName(t, selector(t.selector).label, tuned) }))
+    for (const name of [...new Set(named.map(t => t.name))]) {
+      const own = named.filter(t => t.name === name), look = own[0].control ? { color: INK, symbol: 'diamond' } : selector(own[0].selector)
+      series.push({ name, color: look.color, symbol: look.symbol, fill: 'hollow', dots: own.map(t => ({ x: t.keep, y: t.accuracy!, label: t.label, detail: 'after fine-tuning' })) })
+    }
+    const sizes = [...new Set([...curves.flatMap(c => c.points.map(p => p.keep)), ...direct.map(b => b.keep), ...named.map(t => t.keep)])].sort((a, b) => a - b)
     const table: Table = {
       columns: ['Strategy', 'Kept', 'Accuracy (%)', 'Lowest', 'Highest', 'Choices'],
-      rows: [...curves.flatMap(({ s, points }) => points.map(p => [selector(s).label, p.keep, p.value, p.low, p.high, p.n])), ...direct.map(b => ['Trained directly', b.keep, b.accuracy, b.accuracy, b.accuracy, 1])],
+      rows: [...curves.flatMap(({ s, points }) => points.map(p => [selector(s).label, p.keep, p.value, p.low, p.high, p.n])), ...direct.map(b => ['Trained directly', b.keep, b.accuracy, b.accuracy, b.accuracy, 1]), ...named.map(t => [t.name, t.keep, t.accuracy, t.accuracy, t.accuracy, 1])],
     }
     return { option: sizeChart({ series, sizes, x: 'Members kept', y: 'Accuracy (%)', format: v => `${Number(v.toFixed(2))}%`, range: 'lowest to highest' }), table }
-  }, [experiment, all, role])
+  }, [experiment, all, runs, role])
   return <Figure name={`pruning-${experiment.folder}`} title="Accuracy by members kept" smoke={experiment.smoke} option={option} table={table} {...extra} />
 }
 

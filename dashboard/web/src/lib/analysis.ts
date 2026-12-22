@@ -160,6 +160,27 @@ export function directLine(p: PruningExperiment, all: PruningExperiment[]) {
   return { dots: found, line }
 }
 
+export interface Tuned { selector: string; control: boolean; keep: number; epochs: number; rate: number; accuracy: Num; loss: Num; label: string }
+/**
+ * Fine-tuned ensembles that belong beside this experiment, scored on the same explore rows: members kept from this
+ * very checkpoint, and as control whole ensembles of the same model that got extra epochs too.
+ */
+export function fineTuned(p: PruningExperiment, all: PruningExperiment[], runs: Run[]): Tuned[] {
+  if (p.checkpoints.length !== 1 || p.explore_rows === null) return []
+  const models = new Set(p.pool.map(m => m.model))
+  const whole = new Set(all.filter(o => o.checkpoints.length === 1 && o.pool.length <= p.pool.length && o.pool.every(m => models.has(m.model))).map(o => o.checkpoints[0]))
+  return all.flatMap(o => {
+    const run = runs.find(r => r.id === o.runs[0]), start = run?.start, full = o.results.find(r => r.selector === 'unpruned')?.explore
+    if (!run || !start || !full || o.withheld || o.runs.length !== 1 || o.smoke !== p.smoke || o.combiner !== p.combiner || o.protocol !== p.protocol || o.explore_rows !== p.explore_rows) return []
+    const control = start.kept_members.length === start.trained_members
+    if (control ? !whole.has(start.checkpoint_sha256) : start.checkpoint_sha256 !== p.checkpoints[0]) return []
+    return [{ selector: start.selector.split(':')[0], control, keep: o.pool.length, epochs: Number(run.training.epochs), rate: Number(run.training.learning_rate), accuracy: full.accuracy, loss: full.loss, label: start.label }]
+  })
+}
+/** The learning rate is named only where several were tried. */
+export const tunedName = (t: Tuned, method: string, all: Tuned[]) =>
+  `${t.control ? 'Trained directly' : method} + ${t.epochs} epochs${new Set(all.map(x => x.rate)).size > 1 ? `, rate ${t.rate}` : ''}`
+
 /** The same checkpoints in the same order, so member numbers mean the same thing. */
 export const sameMembers = (p: PruningExperiment, a: Analysis) =>
   !p.withheld && p.smoke === a.smoke && p.pool.length === a.pool.length && p.checkpoints.join() === a.checkpoints.join()

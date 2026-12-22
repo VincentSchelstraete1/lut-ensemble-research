@@ -2,6 +2,7 @@
 
   train     train one ensemble or one single network
   resume    continue a stopped run exactly where it was
+  finetune  train the members kept by a frozen choice a little longer, as a new run
   queue     work through a plan of runs, on CPU or on several GPUs
   check     recompute a run's checkpoint-role metrics and compare them with its record
   analyze   how members agree, differ and complement each other, on the select role
@@ -73,6 +74,14 @@ def parser():
     q = sub.add_parser('resume', help='continue a stopped run', allow_abbrev=False)
     q.add_argument('run', type=Path, help='run directory. Device and threads come from its record.')
     q.add_argument('--data', type=Path)
+
+    q = add('finetune', 'train kept members longer')
+    q.add_argument('experiment', type=Path, help='directory written by lutens select')
+    q.add_argument('--selector', required=True, help="whose choice, for example greedy, random:seed=0, or unpruned for all members")
+    q.add_argument('--keep', type=int, required=True)
+    q.add_argument('--epochs', type=int, required=True, help='extra epochs')
+    q.add_argument('--learning-rate', type=float, required=True, help='falls to zero in one cosine. Training from scratch starts at 0.001.')
+    q.add_argument('--out', type=Path, required=True, help='new run directory')
 
     q = add('queue', 'run a plan')
     q.add_argument('plan', type=Path, help='YAML file, see plans/')
@@ -216,7 +225,7 @@ def main(argv=None):
         device = 'cpu' if args.device == 'auto' and not args.gpus else 'cuda' if args.gpus else args.device
         sys.exit(bool(queue.run(args.plan, device, args.gpus, args.jobs, args.threads, args.retries, args.data,
                                 args.out)))
-    if args.command in ('train', 'resume'):   # stopped by a queue or a server: record it, like Ctrl-C
+    if args.command in ('train', 'resume', 'finetune'):   # stopped by a queue or a server: record it, like Ctrl-C
         signal.signal(signal.SIGTERM, queue.stop)
     device = setup(args.device, args.threads)
     where = dict(device=device, data_path=getattr(args, 'data', None))
@@ -234,6 +243,12 @@ def main(argv=None):
         r = resume_run(args.run, device, args.data)
         print(f'{args.run}: best epoch {r["best_epoch"]}, {r["cost"]["train_seconds"]:.1f}s on {device}, '
               f'continued after epoch {r["resumed"][-1]["after_epoch"]}')
+    elif args.command == 'finetune':
+        from .finetune import finetune
+        r = finetune(args.experiment, args.selector, args.keep, args.epochs, args.learning_rate, args.out, device, args.data)
+        print(f'{args.out}: checkpoint role {r["start_checkpoint"]["tie_split_accuracy_pct"]:.2f}% before, '
+              f'{r["checkpoint"]["tie_split_accuracy_pct"]:.2f}% after (epoch {r["best_epoch"]}), '
+              f'{r["cost"]["train_seconds"]:.1f}s on {device}')
     elif args.command == 'check':
         for path in args.runs:
             run = open_run(path)

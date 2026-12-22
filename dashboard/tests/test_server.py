@@ -167,6 +167,20 @@ class Runs(Case):
         self.assertEqual(a, f)
         self.assertEqual(len({a, *others}), 4)
 
+    def test_fine_tuning_names_its_origin_and_forms_its_own_group(self):
+        lutens_run(self.root / 'plain')
+        lutens_run(self.root / 'tuned', name='PolyLUT-XXS 4 to 2 greedy +4 epochs lr 0.0003', period_epochs=4, learning_rate=.0003)
+        path = self.root / 'tuned/run.json'
+        record = json.loads(path.read_text())
+        record['config']['start'] = dict(checkpoint_sha256='c' * 64, trained_members=4, trained_epochs=100, kept_members=[1, 3],
+                                         selector='greedy', label='PolyLUT-XXS-n4-s1', run='/somewhere', secret='x')
+        write(path, record)
+        r = {r['folder']: r for r in self.index()['runs']}
+        self.assertIsNone(r['plain']['start'])
+        self.assertEqual((r['tuned']['start']['kept_members'], r['tuned']['start']['selector']), ([1, 3], 'greedy'))
+        self.assertNotIn('secret', r['tuned']['start'])
+        self.assertNotEqual(r['plain']['cohort'], r['tuned']['cohort'])
+
     def test_variant_separates_model_changes(self):
         study_run(self.root / 'a')
         study_run(self.root / 'b', shared_output_bitwidth=2)

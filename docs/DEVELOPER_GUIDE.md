@@ -27,6 +27,7 @@ configs/*.yml ── train ──> run directory (run.json, best.pt, epochs.json
 | `scores.py` | member score files, compatibility checks, pools |
 | `select/`, `combine/`, `hardware/` | the extension points |
 | `experiment.py` | freeze, then measure |
+| `finetune.py` | train the members of a frozen choice further, as a new run |
 
 ## 1. Add a pruning method
 

@@ -23,6 +23,8 @@ export interface Run {
   seconds: Num; cpu_seconds: Num; seconds_per_epoch: Num; parameters: Num; eta_seconds: Num; updated_at: number
   checkpoints: { name: string; bytes: number }[]; checkpoint_sha256: string | null
   provenance: Record<string, unknown>; resumed: number; error: string | null
+  /** Set for fine-tuning: the trained checkpoint and the members kept from it. */
+  start?: { checkpoint_sha256: string; trained_members: number; trained_epochs: number; kept_members: number[]; selector: string; label: string } | null
 }
 
 export interface Scores { accuracy: Num; accuracy_argmax: Num; loss: Num; macro_auc: Num }

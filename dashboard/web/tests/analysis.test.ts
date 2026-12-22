@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { addsUp, againstEstimate, cohorts, directBaselines, directLine, eachOnce, filterRuns, fits, frontiers, groups, hardwareGroup, independent, modelNames, NO_FILTERS, pareto, retention, sameAgainstMixed, sameMembers, saving, selectionPath, sortBy, strategyCurve, summarize, toCsv, type Split } from '../src/lib/analysis'
+import { addsUp, againstEstimate, cohorts, directBaselines, directLine, eachOnce, filterRuns, fineTuned, tunedName, fits, frontiers, groups, hardwareGroup, independent, modelNames, NO_FILTERS, pareto, retention, sameAgainstMixed, sameMembers, saving, selectionPath, sortBy, strategyCurve, summarize, toCsv, type Split } from '../src/lib/analysis'
 import { AMOUNT, barChart, heatChart, inkOn, shade, SIGNED, sizeChart } from '../src/lib/charts'
 import { chartSvg } from '../src/lib/echarts'
 import { correlation, count, percent } from '../src/lib/format'
@@ -63,6 +63,20 @@ describe('pruning', () => {
     const p = experiment({}), found = (over: Partial<PruningExperiment>) => directBaselines(p, [p, experiment({ ...small, ...over })]).length
     expect(found({})).toBe(1)
     for (const other of [{ protocol: 'p2' }, { explore_rows: 99 }, { combiner: 'mean' }, { smoke: true }, { withheld: true }]) expect(found(other)).toBe(0)
+  })
+  test('fine-tuned results sit beside their own checkpoint, and controls beside every larger ensemble', () => {
+    const start = (selector: string, checkpoint_sha256: string, kept: number, of: number) => ({ selector, checkpoint_sha256, kept_members: Array.from({ length: kept }, (_, i) => i), trained_members: of, trained_epochs: 100, label: checkpoint_sha256 })
+    const training = { epochs: 20, learning_rate: 0.0003 }
+    const big = pruned({ id: 'big', checkpoints: ['B'], runs: ['big'] }), one = pruned().pool.slice(0, 1)
+    const small = pruned({ id: 'small', checkpoints: ['S'], runs: ['small'], pool: one })
+    const tuned = (id: string) => pruned({ id, checkpoints: [id], runs: [id], pool: one.map(m => ({ ...m, model: id })), results: [{ ...pruned().results[0], keep: 1, members: [0] }] })
+    const runs = [run({ id: 'big' }), run({ id: 'small' }), run({ id: 'mine', training, start: start('random:seed=0', 'B', 1, 2) }), run({ id: 'other', training, start: start('greedy', 'X', 1, 2) }), run({ id: 'control', training, start: start('unpruned', 'S', 1, 1) })]
+    const all = [big, small, tuned('mine'), tuned('other'), tuned('control')], found = fineTuned(big, all, runs)
+    expect(found.map(t => [t.selector, t.control, t.keep, t.accuracy])).toEqual([['random', false, 1, 80], ['unpruned', true, 1, 80]])
+    expect(found.map(t => tunedName(t, 'Random', found))).toEqual(['Random + 20 epochs', 'Trained directly + 20 epochs'])
+    expect(tunedName(found[0], 'Random', [found[0], { ...found[1], rate: 0.001 }])).toBe('Random + 20 epochs, rate 0.0003')
+    expect(fineTuned({ ...big, explore_rows: 5 }, all, runs)).toEqual([])
+    expect(directBaselines(big, all).map(b => b.experiment)).toEqual(['small'])
   })
   test('the direct line joins the mean over seeds of each size, with this ensemble at its own size', () => {
     const whole = (id: string, size: number, accuracy: number) => pruned({ id, labels: [id], runs: [id], pool: Array(size).fill(pruned().pool[0]), results: [{ ...pruned().results[0], keep: size, explore: scores(accuracy) }] })

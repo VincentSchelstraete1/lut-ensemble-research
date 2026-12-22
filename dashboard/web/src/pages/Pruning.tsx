@@ -4,7 +4,7 @@ import { PruningCurve } from '../components/figures'
 import { SeedTable } from '../components/SeedTable'
 import { ShowSmoke } from '../components/ShowSmoke'
 import { ArchitectureTag, Empty, Glyph, Page, Panel, RoleTag, Segmented, Select, SmokeTag } from '../components/ui'
-import { directBaselines, retention, sameMembers, saving, sortBy, strategies, summarize } from '../lib/analysis'
+import { directBaselines, fineTuned, retention, sameMembers, saving, sortBy, strategies, summarize, tunedName } from '../lib/analysis'
 import { useLab } from '../lib/data'
 import { count, decimal, percent } from '../lib/format'
 import { architecture, COMBINERS, selector } from '../lib/registry'
@@ -39,7 +39,7 @@ export function Pruning() {
 }
 
 function Explorer({ p, all }: { p: PruningExperiment; all: PruningExperiment[] }) {
-  const { index, analyses } = useLab()
+  const { index, analyses, runs } = useLab()
   const methods = strategies(p)
   const [method, setMethod] = useState(methods.includes('greedy') ? 'greedy' : methods[0])
   const sizes = [...new Set(p.results.filter(r => r.selector === method).map(r => r.keep))].sort((a, b) => a - b)
@@ -50,6 +50,7 @@ function Explorer({ p, all }: { p: PruningExperiment; all: PruningExperiment[] }
   const shown = same[0], kept = new Set(shown?.members)
   const full = p.results.find(r => r.selector === 'unpruned')
   const direct = directBaselines(p, all).filter(b => b.keep === keep)
+  const tuned = p.explored ? fineTuned(p, all, runs) : []
   const analysis = analyses.find(a => sameMembers(p, a))
   const kinds = [...new Set(p.pool.map(m => m.architecture))]
   const against = (c: string) => (c === 'unpruned' ? `all ${p.pool.length} members` : c === 'direct' ? `${keep} trained directly` : 'random choice')
@@ -62,12 +63,13 @@ function Explorer({ p, all }: { p: PruningExperiment; all: PruningExperiment[] }
       return { name: `${selector(m).label}, keep ${keep}${list.length > 1 ? ` (mean of ${list.length})` : ''}`, accuracy: avg(r => r[role]?.accuracy), loss: avg(r => r[role]?.loss), luts: avg(r => r.luts), missing: !list.length }
     }).filter(r => !r.missing),
     ...direct.map(b => ({ name: `Trained directly, ${b.label}`, accuracy: b.accuracy, loss: b.loss, luts: null })),
+    ...tuned.filter(t => t.keep === keep).map(t => ({ name: `${tunedName(t, selector(t.selector).label, tuned)}, ${t.label}`, accuracy: t.accuracy, loss: t.loss, luts: null })),
   ]
   return (
     <>
       {p.problems.map(x => <p key={x} className="banner banner-warn">{x}</p>)}
       <div className="bento">
-        <div className="panel span-7"><PruningCurve experiment={p} all={all} role={role} height={430} note={<><RoleTag role={p.explored ? 'explore' : 'selection'} /> {p.explored ? 'Random shows the mean and full range of its seeds.' : 'Not explored yet, so these values are optimistic.'}</>} /></div>
+        <div className="panel span-7"><PruningCurve experiment={p} all={all} runs={runs} role={role} height={430} note={<><RoleTag role={p.explored ? 'explore' : 'selection'} /> {p.explored ? 'Random shows the mean and full range of its seeds.' : 'Not explored yet, so these values are optimistic.'}</>} /></div>
         <Panel title={`Kept by ${selector(method).label.toLowerCase()}`} span={5} note={selector(method).note} actions={p.smoke && <SmokeTag />}>
           <div className="filters" style={{ marginBottom: 14 }}>
             <Segmented label="Strategy" value={method} onChange={setMethod} options={methods.map(m => ({ value: m, label: selector(m).label }))} />

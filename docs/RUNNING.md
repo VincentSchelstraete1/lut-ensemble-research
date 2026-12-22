@@ -91,6 +91,24 @@ lutens report runs/experiments/* --csv runs/experiments.csv
 - `exhaustive` tries every subset. It is refused when there are too many.
 - Every accuracy here is a development result. `reserve` and `final_test` cannot be read.
 
+### Fine-tuning
+
+`finetune` trains the members of a frozen choice further. The result is a new run; the source is only read.
+
+```bash
+lutens finetune runs/experiments/neuralut-xs-n16-s1101 --selector greedy --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/greedy4-s1101
+```
+
+- It prints accuracy on `checkpoint` rows before and after. Choose the epochs and the learning rate from
+  these, never from `explore` rows.
+- **Main control.** Give the directly trained small ensemble the same extra epochs: the same command on its
+  own experiment, with `--selector unpruned`. Without it, a gain may come only from training longer.
+- `--selector random:seed=0` shows whether the choice of members still matters after fine-tuning.
+- The learning rate falls from the given value to zero in one cosine. Everything else is as in the source run.
+- The best epoch is kept, counted from epoch 1. If every epoch is worse than the start, the result is too.
+- To score it: `lutens select --run RUN --keep 4 --selectors accuracy --out ...`, then `lutens explore`. Finish
+  all fine-tuning runs you plan to compare first. `lutens resume RUN` continues a stopped one.
+
 ## 4. Pools of separate runs
 
 Several runs form one pool, of one architecture or several:
