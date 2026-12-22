@@ -89,10 +89,16 @@ class Library:
             # Inside a run directory, or named after the first 12 characters of a checkpoint hash.
             run = next((r for r in out['runs'] if r['path'] == str(path.parent) or
                         (r.get('checkpoint_sha256') or '-')[:12] == path.stem[:12]), None)
-            best = (run or {}).get('best') or {}
-            add(h, origin='experiment', run=run and run['id'], experiment=None, members=run and run['members'],
+            # The run's accuracy belongs only to the complete circuit of all its members.
+            part, kept = h.get('scope') != 'circuit', h.pop('kept')
+            whole = run and not part and (kept is None or len(kept) == run['members'])
+            best = run.get('best') or {} if whole else {}
+            add(h, origin='experiment', run=run and run['id'], experiment=None,
+                members=len(kept) if kept else run and run['members'],
                 architecture=run['architectures'][0] if run and len(run['architectures']) == 1 else None,
-                label=f'{run["model"]} n{run["members"]} s{run["seed"]}' if run else path.stem,
+                label=(f'{run["model"]} n{run["members"]} s{run["seed"]}' if run else path.stem)
+                + (f', members {"+".join(map(str, kept))} kept' if run and kept and len(kept) != run['members'] else '')
+                + (' (one part, not a circuit)' if part else ''),
                 smoke=bool(run and run['smoke']), accuracy=best.get('accuracy'),
                 accuracy_role='validation' if best.get('accuracy') is not None else None)
         for p in out['pruning']:
@@ -110,6 +116,7 @@ class Library:
         for path in sorted((self.repo / 'dashboard/reference').glob('hardware*.json')):
             h = extras.hardware_report(self.reader, path, f'reference~{path.stem}', 'reference')
             if h:
+                h.pop('kept')
                 add(h, origin='reference', run=None, experiment=None, members=1, architecture=None,
                     label=path.stem.replace('hardware-', '').replace('-', ' '), smoke=False, accuracy=None,
                     accuracy_role=None)

@@ -259,6 +259,18 @@ class Hardware(Case):
                          ('lab~pl', 0, None, 'placed_and_routed', 'validation'))
         self.assertEqual((b['run'], b['accuracy'], b['brams']), ('lab~study~xs4-1', 60, None))
 
+    def test_parts_and_pruned_circuits_do_not_borrow_the_run_accuracy(self):
+        study_run(self.root / 'study/xs4-1')
+        kept = lambda n: [dict(position=i, luts=1) for i in range(n)]
+        for name, scope, members in (('whole', 'circuit', 4), ('pruned', 'circuit', 3), ('piece', 'component', 4)):
+            write(self.root / f'study/xs4-1/hardware-{name}.json',
+                  dict(stage='estimated', scope=scope, source='x', luts=5, members=kept(members)))
+        got = {h['id'].split('-')[-1]: h for h in self.index()['hardware']}
+        self.assertEqual({k: h['accuracy'] for k, h in got.items()}, dict(whole=60, pruned=None, piece=None))
+        self.assertEqual(got['pruned']['members'], 3)
+        self.assertIn('members 0+1+2 kept', got['pruned']['label'])
+        self.assertIn('one part', got['piece']['label'])
+
 
 class Web(Case):
     def setUp(self):

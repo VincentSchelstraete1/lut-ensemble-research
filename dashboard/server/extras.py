@@ -15,7 +15,8 @@ def hardware_report(reader, path, report_id, source):
     return dict({k: r.get(k) for k in HARDWARE_KEYS}, id=report_id, source=source, file=str(path), stage=r['stage'],
                 scope=r.get('scope'), method=r.get('source'), part=r.get('part'),
                 clock_period_ns=r.get('clock_period_ns'), components=r.get('components') or {},
-                verified=bool(r.get('functionally_verified')), notes=r.get('notes') or [])
+                verified=bool(r.get('functionally_verified')), notes=r.get('notes') or [],
+                kept=[m.get('position') for m in r.get('members') or []] or None)
 
 
 def plan(reader, path, source, root_id, runs):
