@@ -1,0 +1,22 @@
+name: PolyLUT-XS
+architecture: polylut
+source: reference/polylut/archived/averaging/averaging_jsc_xs_deg3_shared_io_ensemble_size4/hparams.yml
+notes: >
+  UNRESOLVED: AmigoLUT Table 3 prints the same structure for PolyLUT-XS as for XXS. This file
+  follows the archived configuration, which is much larger. Label results "archived XS".
+model:
+  input_length: 16
+  hidden_layers: [128, 128, 128, 64]
+  output_length: 5
+  input_bitwidth: 5
+  hidden_bitwidth: 3
+  output_bitwidth: 3
+  input_fanin: 2
+  hidden_fanin: 3
+  output_fanin: 3
+  shared_input_bitwidth: 6
+  shared_output_bitwidth: 4
+  shared_output_fanin: 1
+  degree: 3
+  input_dropout: 0.001
+training: {batch_size: 1024, learning_rate: 0.001, weight_decay: 0, archived_epochs: 1000}

@@ -1,0 +1,21 @@
+name: PolyLUT-XXS
+architecture: polylut
+source: reference/polylut/archived/averaging/averaging_jsc_xxs_deg3_shared_io_ensemble_size4/hparams.yml
+notes: >
+  Matches AmigoLUT Table 3 except the member output: the archive uses 3 bits, the table says 2.
+model:
+  input_length: 16
+  hidden_layers: [64]
+  output_length: 5
+  input_bitwidth: 2
+  hidden_bitwidth: 2
+  output_bitwidth: 2
+  input_fanin: 3
+  hidden_fanin: 3
+  output_fanin: 3
+  shared_input_bitwidth: 6
+  shared_output_bitwidth: 3
+  shared_output_fanin: 1
+  degree: 3
+  input_dropout: 0.001
+training: {batch_size: 1024, learning_rate: 0.001, weight_decay: 0, archived_epochs: 1000}

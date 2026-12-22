@@ -1,0 +1,22 @@
+name: LogicNet-S
+architecture: logicnets
+source: reference/logicnets/archived/averaging/small_shared_input_output_layers_ensemble_size4/hparams.yml
+notes: >
+  Matches AmigoLUT Table 3 except the member output: the archive uses 4 bits, the table says 2.
+model:
+  input_length: 16
+  hidden_layers: [64, 32, 32, 32]
+  output_length: 5
+  input_bitwidth: 2
+  hidden_bitwidth: 2
+  output_bitwidth: 2
+  input_fanin: 3
+  hidden_fanin: 3
+  output_fanin: 3
+  shared_input_bitwidth: 6
+  shared_output_bitwidth: 4
+  shared_output_fanin: 1
+  uniform_connectivity: false
+  uniform_input_connectivity: false
+  post_transform_output: true
+training: {batch_size: 1024, learning_rate: 0.001, weight_decay: 0.001, archived_epochs: 1000}
