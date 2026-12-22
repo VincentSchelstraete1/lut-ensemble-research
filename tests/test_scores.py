@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from helpers import BASELINES, ROOT, specs, synthetic
+from helpers import BASELINES, ROOT, specs, synthetic, warmed
 from lutens import scores as S
 from lutens.combine import COMBINERS, combiner
 from lutens.data import CLASSES, row_hash
@@ -85,12 +85,11 @@ class PhysicalPruning(unittest.TestCase):
         setup('cpu')
         x, _ = synthetic(300)
         for name in BASELINES:
-            model = build(specs(name, 4), 3)
-            model.train()(x)
-            model.eval()
+            model = warmed(build(specs(name, 4), 3))
             before = copy.deepcopy(model.state_dict())
             rng = torch.get_rng_state()
             all_scores = model.member_scores(x)
+            self.assertFalse(torch.equal(all_scores[:, 0], all_scores[:, 1]))
             for ids in ([0], [1, 3], [2, 0, 1]):
                 small = model.keep(ids)
                 self.assertTrue(torch.equal(small.member_scores(x), all_scores[:, sorted(ids)]), (name, ids))
@@ -110,7 +109,7 @@ class PhysicalPruning(unittest.TestCase):
         loss.backward()
         self.assertTrue(all(any(p.grad is not None and p.grad.abs().sum() > 0 for p in m.parameters())
                             for m in model.members))
-        s = model.eval().member_scores(x)
+        s = warmed(model).member_scores(x)
         self.assertTrue(torch.equal(model.keep([1, 2]).member_scores(x), s[:, [1, 2]]))
         with self.assertRaisesRegex(ValueError, 'agree'):
             build([mixed[0], specs('xs-polylut', 1)[0]], 1)   # 2-bit and 3-bit common outputs
@@ -118,7 +117,7 @@ class PhysicalPruning(unittest.TestCase):
     def test_single_layout_scores_have_scale_and_offset(self):
         setup('cpu')
         x, _ = synthetic(300)
-        model = build(specs('xxs-polylut', 1), 2, 'single').eval()
+        model = warmed(build(specs('xxs-polylut', 1), 2, 'single'))
         s, fmt = model.member_scores(x), model.score_format()
         self.assertNotEqual(fmt[0][1], 0)
         codes = codes_of(s, fmt)

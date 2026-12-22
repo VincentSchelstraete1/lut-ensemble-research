@@ -9,7 +9,7 @@ from unittest import mock
 import torch
 from torch.nn.functional import cross_entropy
 
-from helpers import BASELINES, ROOT, archived, original, specs, synthetic
+from helpers import BASELINES, ROOT, archived, original, specs, synthetic, warmed
 from lutens.device import provenance, setup
 from lutens.models.ensemble import build
 from lutens.train import codes_of
@@ -21,8 +21,11 @@ def compare(test, name, layout, device):
     """Same weights on two devices: nearly equal codes, loss and gradients."""
     x, y = synthetic(2048, 7)
     out = []
+    weights = warmed(build(specs(name, 1 if layout == 'single' else 3), 9, layout)).state_dict()
     for d in ('cpu', device):
-        model = build(specs(name, 1 if layout == 'single' else 3), 9, layout).to(d)
+        model = build(specs(name, 1 if layout == 'single' else 3), 9, layout)
+        model.load_state_dict(weights)
+        model.to(d)
         test.assertEqual({t.device.type for t in (*model.parameters(), *model.buffers())}, {d})
         model.eval()   # no dropout, whose random numbers differ between devices
         loss = cross_entropy(model(x.to(d)), y.to(d))

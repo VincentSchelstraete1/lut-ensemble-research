@@ -4,7 +4,7 @@ import unittest
 import torch
 from torch.nn.functional import cross_entropy
 
-from helpers import BASELINES, ROOT, archived, equal, original, specs, synthetic
+from helpers import BASELINES, ROOT, archived, equal, original, specs, synthetic, warmed
 from lutens.device import setup
 from lutens.models.ensemble import build
 from lutens.models.tables import use_tables
@@ -107,9 +107,7 @@ class Tables(unittest.TestCase):
         for name in BASELINES:
             for layout, members in (('hybrid', 2), ('single', 1)):
                 with self.subTest(name=name, layout=layout):
-                    model = build(specs(name, members), 5, layout)
-                    model.train()(x)   # move BatchNorm statistics off their defaults
-                    model.eval()
+                    model = warmed(build(specs(name, members), 5, layout))
                     scores = model.member_scores(x)
                     fmt = model.score_format()
                     codes = torch.stack([(scores[:, i] - o) / s for i, (s, o, _) in enumerate(fmt)], 1).round()

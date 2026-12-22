@@ -5,7 +5,7 @@ from pathlib import Path
 
 import torch
 
-from helpers import BASELINES, ROOT, specs, synthetic
+from helpers import BASELINES, ROOT, specs, synthetic, warmed
 from lutens.device import setup
 from lutens.hardware import HardwareReport
 from lutens.hardware.estimate import estimate, lut_cost, member_costs, reachable
@@ -60,7 +60,7 @@ class Estimates(unittest.TestCase):
         setup('cpu')
         x, _ = synthetic(200)
         for name in BASELINES:
-            model = build(specs(name, 1), 4, 'single').eval()
+            model = warmed(build(specs(name, 1), 4, 'single'))
             layers, before = describe_layers(model.network), model(x)
             live = list(range(5))
             for info, layer in reversed(list(zip(layers, model.network.module_list))):
