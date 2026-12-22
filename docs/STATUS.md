@@ -1,0 +1,57 @@
+# Status · 2026-12-21
+
+## Verified software behaviour (CPU, Apple M4 Pro)
+
+| Claim | Evidence |
+|---|---|
+| All five ported models equal the originals bit for bit: initial weights, gradients, five training steps, outputs | `test_originals.py`, which runs the unmodified originals beside the port |
+| Archived trained weights load and give the same outputs (LogicNet-S, PolyLUT-XXS, PolyLUT-XS) | `test_originals.py` |
+| Lookup tables equal the networks | `test_originals.py` |
+| `lutens train` equals `study.py` for NeuraLUT, and existing runs reproduce | [COMPATIBILITY.md](COMPATIBILITY.md) |
+| Pruned networks give the same scores as cached subsets | `test_scores.py`, `test_pipeline.py` |
+| Changed, mismatched or held-out data is refused | `test_data.py`, `test_scores.py`, `test_pipeline.py` |
+| The tests can fail: seven deliberate bugs were all caught, two only after the tests were strengthened | done by hand |
+
+The archived-weight comparison used synthetic inputs. Published accuracies were not recomputed, because
+that would need the final test rows.
+
+## Reproduced accuracy
+
+**None yet against the paper.** The one full-length result is NeuraLUT-XS4, 300 epochs, one seed, on the
+checkpoint role: see [baseline/BUDGET.md](baseline/BUDGET.md). LogicNets and PolyLUT have only had smoke
+runs, whose accuracies mean nothing.
+
+## Hardware
+
+**Nothing measured.** LUT counts are estimates, checked against one real circuit. See
+[HARDWARE.md](HARDWARE.md).
+
+## Not verified
+
+1. **CUDA.** The code and tests exist but have never run on a GPU.
+2. **100 epochs** for LogicNets and PolyLUT, and for sizes other than N=4. The archive used 1,000.
+3. **PolyLUT-XS** structure: the paper's table and the archive disagree.
+4. **Member output bits**: the paper says 2, the archive 3 or 4. The archive is followed.
+5. **Verilog** for ensembles, in all three code bases.
+6. **Mixed architectures** in one jointly trained ensemble build, train and prune correctly in small
+   tests. Nothing is known about their accuracy.
+7. **Final evaluation** has no code, on purpose. It needs a written plan first.
+
+Explore rows are reused across experiments, so choosing methods by explore results gradually becomes
+optimistic. The final comparison should use untouched rows, once.
+
+## Next steps
+
+1. Check the 100-epoch budget for LogicNet-S (0.6 h) and PolyLUT-XXS (4 h). Commands: [RUNNING.md](RUNNING.md).
+2. Run the baseline matrices: 11 h NeuraLUT-XS, 4 h LogicNet-S, 29 h PolyLUT-XXS.
+3. Run the CUDA tests on a GPU machine before starting PolyLUT-XS.
+4. Compare pruned with directly trained ensembles, using the existing controls. If random subsets do as
+   well as greedy ones, member choice matters little, and that should shape the pruning research.
+5. Ask the AmigoLUT authors about items 3 and 4.
+6. Write one Verilog generator for all architectures, and check it bit for bit in simulation.
+
+## Decisions for you
+
+- Which rule decides the budget for LogicNets and PolyLUT? Fix it before looking at the runs.
+- Whether PolyLUT-XS follows the archive (now) or the paper's table.
+- How scores of different architectures are put on one scale: that is part of your combiner research.
