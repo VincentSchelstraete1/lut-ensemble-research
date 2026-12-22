@@ -1,6 +1,8 @@
 """Command line. Run `lutens COMMAND --help` for the options of one step.
 
   train     train one ensemble or one single network
+  resume    continue a stopped run exactly where it was
+  queue     work through a plan of runs, on CPU or on several GPUs
   check     recompute a run's checkpoint-role metrics and compare them with its record
   select    choose members on the select role and freeze the choices
   explore   measure frozen choices on the explore role
@@ -13,23 +15,25 @@
 """
 import argparse
 import json
+import signal
 import sys
 import time
 import warnings
 from dataclasses import asdict
+from itertools import product
 from pathlib import Path
 
 import torch
 from torch.nn.functional import cross_entropy
 
-from . import experiment
+from . import experiment, queue
 from .config import SMOKE_EPOCHS, run_config
 from .data import roles
 from .device import CHOICES, ROOT, provenance, setup
 from .hardware import BACKENDS
 from .models.ensemble import build, member_ids
 from .runs import open_run
-from .train import evaluate, make_optimizer, train_run
+from .train import dump, evaluate, make_optimizer, resume_run, train_run
 
 DEFAULT_SELECTORS = ['accuracy', 'greedy', 'random']
 
@@ -61,6 +65,18 @@ def parser():
     q.add_argument('--snapshot-every', type=int, default=0)
     q.add_argument('--smoke', action='store_true', help='2,048 training rows, for testing the pipeline only')
     q.add_argument('--out', type=Path, required=True, help='new run directory')
+
+    q = sub.add_parser('resume', help='continue a stopped run', allow_abbrev=False)
+    q.add_argument('run', type=Path, help='run directory. Device and threads come from its record.')
+    q.add_argument('--data', type=Path)
+
+    q = add('queue', 'run a plan')
+    q.add_argument('plan', type=Path, help='YAML file, see plans/')
+    q.add_argument('--out', type=Path, help='use this folder instead of the one in the plan')
+    q.add_argument('--status', action='store_true', help='only show how far each run is')
+    q.add_argument('--gpus', type=int, nargs='+', help='numbers from nvidia-smi, with --device cuda')
+    q.add_argument('--jobs', type=int, default=1, help='runs at once, per GPU if there are any')
+    q.add_argument('--retries', type=int, default=1, help='further tries of a run that fails')
 
     q = add('check', 'verify a run')
     q.add_argument('runs', type=Path, nargs='+')
@@ -104,17 +120,23 @@ def parser():
     q.add_argument('circuits', type=Path, nargs='+', help='directories written by lutens export')
 
     q = add('time', 'measure speed', data=False)
-    model_options(q)
-    q.add_argument('--seconds', type=float, default=10)
+    q.add_argument('--config', type=Path, nargs='+', required=True, help='baseline files in configs/')
+    q.add_argument('--members', type=int, nargs='+', required=True)
+    q.add_argument('--layout', choices=['hybrid', 'single'], default='hybrid')
+    q.add_argument('--seconds', type=float, default=10, help='per combination')
+    q.add_argument('--out', type=Path, help='new JSON file with the results and the machine they belong to')
 
     sub.add_parser('dashboard', help='show experiments in the browser')   # options: dashboard/server/app.py
     return p
 
 
-def benchmark(args, device):
+def benchmark(config, members, layout, seconds, device):
     """Seconds per full-size epoch, from real training steps on random data."""
-    c = run_config(args.config, args.members, 1, 1, args.layout)
+    c = run_config(config, members, 1, 1, layout)
     t = c['training']
+    gpu = device.type == 'cuda'
+    if gpu:
+        torch.cuda.reset_peak_memory_stats(device)
     model = build(c['specs'], 1, c['layout']).to(device)
 
     x = torch.randn(t['batch_size'], c['specs'][0]['input_length'], device=device)
@@ -132,7 +154,7 @@ def benchmark(args, device):
         return time.monotonic() - start
 
     steps(3)
-    n = max(5, int(args.seconds / (steps(5) / 5)))
+    n = max(5, int(seconds / (steps(5) / 5)))
     per_step = steps(n) / n
     ex, ey = x.repeat(8, 1), y.repeat(8)
     start = time.monotonic()
@@ -140,9 +162,10 @@ def benchmark(args, device):
     per_row = (time.monotonic() - start) / len(ex)
     r = roles(c['protocol'])
     epoch = per_step * -(-len(r['train']) // len(x)) + per_row * len(r['checkpoint'])
-    return dict(name=c['name'], layout=c['layout'], members=args.members, device=str(device), steps_timed=n,
+    return dict(name=c['name'], layout=c['layout'], members=members, device=str(device), steps_timed=n,
                 ms_per_step=round(1000 * per_step, 2), seconds_per_epoch=round(epoch, 1),
                 hours_per_100_epochs=round(epoch / 36, 2),
+                gpu_memory_mb=round(torch.cuda.max_memory_allocated(device) / 1e6) if gpu else None,
                 parameters=sum(p.numel() for p in model.parameters() if p.requires_grad))
 
 
@@ -161,6 +184,17 @@ def main(argv=None):
     warnings.filterwarnings('ignore', message='Positional args are being deprecated')
     p = parser()
     args = p.parse_args(argv)
+    if args.command == 'resume':
+        started = json.loads((args.run / 'run.json').read_text())
+        args.device, args.threads = started['device'], started['threads']
+    if args.command == 'queue':
+        if args.status:
+            return print(queue.table(queue.read_plan(args.plan, args.out)[1]))
+        device = 'cpu' if args.device == 'auto' and not args.gpus else 'cuda' if args.gpus else args.device
+        sys.exit(bool(queue.run(args.plan, device, args.gpus, args.jobs, args.threads, args.retries, args.data,
+                                args.out)))
+    if args.command in ('train', 'resume'):   # stopped by a queue or a server: record it, like Ctrl-C
+        signal.signal(signal.SIGTERM, queue.stop)
     device = setup(args.device, args.threads)
     where = dict(device=device, data_path=getattr(args, 'data', None))
     if hasattr(args, 'cache'):
@@ -173,6 +207,10 @@ def main(argv=None):
                        aggregation=args.aggregation, snapshot_every=args.snapshot_every)
         r = train_run(c, args.out, device, args.data)
         print(f'{args.out}: best epoch {r["best_epoch"]}, {r["cost"]["train_seconds"]:.1f}s on {device}')
+    elif args.command == 'resume':
+        r = resume_run(args.run, device, args.data)
+        print(f'{args.run}: best epoch {r["best_epoch"]}, {r["cost"]["train_seconds"]:.1f}s on {device}, '
+              f'continued after epoch {r["resumed"][-1]["after_epoch"]}')
     elif args.command == 'check':
         for path in args.runs:
             run = open_run(path)
@@ -212,7 +250,15 @@ def main(argv=None):
             print(f'{path}: OK, {sum(r["inputs"].values()):,} inputs {r["inputs"]}, {n["member_codes"]:,} member codes, '
                   f'{n["table_entries"]:,} table entries, latency {n["latency_cycles"]} clocks')
     elif args.command == 'time':
-        print(json.dumps(dict(benchmark(args, device), torch=provenance(device)['versions']['torch'])))
+        if args.out and args.out.exists():
+            p.error(f'{args.out} exists')
+        rows = []
+        for config, n in product(args.config, args.members):
+            rows.append(benchmark(config, n, args.layout, args.seconds, device))
+            print(json.dumps(rows[-1]), flush=True)
+        if args.out:
+            args.out.parent.mkdir(parents=True, exist_ok=True)
+            dump(args.out, dict(kind='lutens-speed', **provenance(device), results=rows))
 
 
 if __name__ == '__main__':

@@ -40,19 +40,26 @@ The published recipe uses 1,000 epochs.
 
 ## 2. Baseline matrix
 
-Commit first: `run.json` records whether the tree was clean.
+Commit first: `run.json` records whether the tree was clean. A plan lists the runs
+([plans](../plans/README.md)). See what is done and what is missing:
 
 ```bash
-for seed in 1101 1102 1103; do for n in 1 4 8 16; do caffeinate -i lutens train --config configs/neuralut/xs.yml --members $n --seed $seed --epochs 100 --out runs/baseline/neuralut-xs-n$n-s$seed || break 2; done; done
+lutens queue plans/baseline.yml --status
 ```
 
 ```bash
-for seed in 1101 1102 1103; do for n in 1 4 8 16; do caffeinate -i lutens train --config configs/logicnets/s.yml --members $n --seed $seed --epochs 100 --out runs/baseline/logicnets-s-n$n-s$seed || break 2; done; done
+caffeinate -i lutens queue plans/baseline.yml --device cpu --jobs 2
 ```
 
-```bash
-for seed in 1101 1102 1103; do for n in 1 4 8 16; do caffeinate -i lutens train --config configs/polylut/xxs.yml --members $n --seed $seed --epochs 100 --out runs/baseline/polylut-xxs-n$n-s$seed || break 2; done; done
-```
+- **To stop:** Ctrl-C. **To continue:** the same command. A run continues after its last finished epoch, with
+  the same result as without the stop. This also works after a crash or a power cut.
+- Each run has its own `.log` beside its folder. A failed run is tried once more (`--retries`) and does not
+  stop the others.
+- Finished runs are never repeated or overwritten. A folder with other settings is reported and left alone.
+- Do not edit training code meanwhile. The queue notices, finishes what is running and starts nothing new.
+
+One run alone: `lutens train`, and `lutens resume RUN` to continue it. Runs of `study.py`, and runs started
+before this feature, cannot be resumed.
 
 `N=1` keeps the shared input and output layers. The plain network without them is
 `--members 1 --layout single`.

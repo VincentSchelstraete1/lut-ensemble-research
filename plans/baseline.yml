@@ -1,0 +1,6 @@
+# The baseline matrix of docs/RUNNING.md. The 100 epochs are checked for NeuraLUT only.
+out: runs/baseline
+configs: [configs/neuralut/xs.yml, configs/logicnets/s.yml, configs/polylut/xxs.yml]
+members: [1, 4, 8, 16]
+seeds: [1101, 1102, 1103]
+epochs: 100

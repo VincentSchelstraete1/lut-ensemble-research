@@ -1,4 +1,4 @@
-# Status · 2026-12-21
+# Status · 2026-12-22
 
 ## Verified software behaviour (CPU, Apple M4 Pro)
 
@@ -10,6 +10,7 @@
 | `lutens train` equals `study.py` for NeuraLUT, and existing runs reproduce | [COMPATIBILITY.md](COMPATIBILITY.md) |
 | Pruned networks give the same scores as cached subsets | `test_scores.py`, `test_pipeline.py` |
 | Changed, mismatched or held-out data is refused | `test_data.py`, `test_scores.py`, `test_pipeline.py` |
+| Killed runs continue to byte-identical results, on the CPU. Queued runs survive failures and interruptions | `test_queue.py`, [DEVICES.md](DEVICES.md) |
 | Exported Verilog equals the trained networks in simulation: full, pruned and mixed ensembles | `test_rtl.py`, [HARDWARE.md](HARDWARE.md) |
 | The tests can fail: seven deliberate bugs were all caught, one of them only after a test was strengthened | done by hand |
 
@@ -29,7 +30,7 @@ is verified in simulation only, so clock speed is unknown. See [HARDWARE.md](HAR
 
 ## Not verified
 
-1. **CUDA.** The code and tests exist but have never run on a GPU.
+1. **CUDA.** The code, tests and [setup guide](DEVICES.md) exist but have never run on a GPU.
 2. **100 epochs** for LogicNets and PolyLUT, and for sizes other than N=4. The archive used 1,000.
 3. **PolyLUT-XS** structure: the paper's table and the archive disagree.
 4. **Member output bits**: the paper says 2, the archive 3 or 4. The archive is followed.
@@ -45,7 +46,7 @@ optimistic. The final comparison should use untouched rows, once.
 
 1. Check the 100-epoch budget for LogicNet-S (0.6 h) and PolyLUT-XXS (4 h). Commands: [RUNNING.md](RUNNING.md).
 2. Run the baseline matrices: 11 h NeuraLUT-XS, 4 h LogicNet-S, 29 h PolyLUT-XXS.
-3. Run the CUDA tests on a GPU machine before starting PolyLUT-XS.
+3. Follow [DEVICES.md](DEVICES.md) on a GPU machine before starting PolyLUT-XS.
 4. Compare pruned with directly trained ensembles, using the existing controls. If random subsets do as
    well as greedy ones, member choice matters little, and that should shape the pruning research.
 5. Ask the AmigoLUT authors about items 3 and 4.
