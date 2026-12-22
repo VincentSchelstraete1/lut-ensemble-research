@@ -26,8 +26,8 @@ def main():
     parser.add_argument('-k', default='', help='only classes whose name contains this')
     args = parser.parse_args()
     names = [f'{p.stem}.{c}' for p in sorted(HERE.glob('test_*.py'))
-             for c in re.findall(r'^class (\w+)\(.*TestCase\):', p.read_text(), re.M)]
-    names = [n for n in names if args.k in n]
+             for c in re.findall(r'^class (\w+)\((?:.*TestCase|Workspace)\):', p.read_text(), re.M)]
+    names = [n for n in names if args.k in n and not n.endswith('.Workspace')]
     failed = total = 0
     with ThreadPoolExecutor(args.j) as pool:
         for name, p, seconds in pool.map(run, names):

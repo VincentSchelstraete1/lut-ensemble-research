@@ -13,7 +13,9 @@ from lutens.train import make_optimizer
 STEPS = 5
 
 
-class Originals(unittest.TestCase):
+class Comparison:
+    """Shared by the two classes below, which run in parallel."""
+
     @classmethod
     def setUpClass(cls):
         setup('cpu')
@@ -48,12 +50,16 @@ class Originals(unittest.TestCase):
         equal(self, names(model.state_dict()), old['final'], 'trained weights')
         self.assertTrue(torch.equal(model.eval()(self.x), old['trained_eval']))
 
+
+class HybridOriginals(Comparison, unittest.TestCase):
     def test_hybrid_ensembles(self):
         for name in BASELINES:
             for members in (1, 3):
                 with self.subTest(name=name, members=members):
                     self.check(name, members)
 
+
+class SingleOriginals(Comparison, unittest.TestCase):
     def test_single_networks(self):
         for name in BASELINES:
             with self.subTest(name=name):

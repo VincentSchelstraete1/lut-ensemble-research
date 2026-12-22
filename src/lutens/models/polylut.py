@@ -2,7 +2,7 @@
 
 Port of SparseLinear and SparseLinearNeq from PolyLUT 6ca2a186, src/logicnets/nn.py.
 PolyLUT is a derivative work of LogicNets (Copyright (C) 2021 Xilinx, Inc), Apache-2.0.
-Changes: hard-coded .cuda() calls are gone, so tensors stay on the model's device, and the
+Changes: the hard-coded CUDA calls are gone, so tensors stay on the model's device, and the
 truth-table code is inherited from the frozen NeuraLUT neuron, where it is the same apart from
 device handling. The unmodified original is in reference/polylut.
 """
