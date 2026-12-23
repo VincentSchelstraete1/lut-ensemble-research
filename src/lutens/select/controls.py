@@ -35,3 +35,21 @@ def exhaustive(p, k, limit=20000):
     if n > limit:
         raise ValueError(f'{n} subsets exceed the limit of {limit}')
     return min(map(list, itertools.combinations(range(p.n_members), k)), key=p.loss)
+
+@selector('forward')
+def forward(p,k):
+    """Greedy forward selection: repeatedly adds the member that minimizes combined loss"""
+    keep = []
+    remaining = list(range(p.n_members)) 
+    while len(keep) < k: 
+        best_loss = float('inf')
+        best_member = None
+
+        for member in remaining: 
+            loss = p.loss(keep + [member])
+            if loss < best_loss:
+                best_loss = loss
+                best_member = member
+        keep.append(best_member)
+        remaining.remove(best_member)
+    return keep
