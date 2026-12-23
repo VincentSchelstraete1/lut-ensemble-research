@@ -63,8 +63,8 @@ single seeds.
 
 All numbers so far are in [docs/RESULTS.md](docs/RESULTS.md).
 
-The same sizes of NeuraLUT, LogicNets and PolyLUT are now being trained on a GPU, to see whether pruning and retraining
-works for all three.
+The same pruning experiment on LogicNets and PolyLUT gives the same picture. The next step is to see whether retraining closes
+the gap for them too. The full plan is under [Next steps](docs/RESULTS.md#next-steps).
 
 ## 2. Install
 

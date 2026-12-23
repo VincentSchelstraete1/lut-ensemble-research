@@ -16,8 +16,9 @@ Main results:
 - After retraining, the choice of models matters little. Randomly chosen members with retraining were not much less accurate
   than contribution based pruning with retraining, despite the large difference without retraining.
 
-All numbers so far, last updated 2026-12-23. They cover NeuraLUT-XS. The full LogicNets and PolyLUT runs are still
-training. The [README](../README.md) has the short version and the steps to reproduce it.
+All numbers so far, last updated 2026-12-23. Sections 1 to 6 are mostly about NeuraLUT-XS.
+[Section 8](#8-pruning-all-three-architectures) has the pruning results for LogicNets and PolyLUT too. The
+[README](../README.md) has the short version and the steps to reproduce it.
 
 **Main findings**
 
@@ -31,6 +32,8 @@ training. The [README](../README.md) has the short version and the steps to repr
   trained directly. That is a tie, not a win.
 - Even randomly chosen members recover to 70.3% after retraining. Greedy's lead over random shrinks from 11.2 points to 0.6,
   so the choice of members matters much less once the ensemble is retrained.
+- Pruning without retraining gives the same picture for LogicNets and PolyLUT: forward and greedy work best, but stay 1.2 to
+  1.9 points behind training directly at 8 members and 3.4 to 6.1 behind at 4.
 
 ## 1. Ensemble size
 
@@ -48,8 +51,9 @@ NeuraLUT-XS, 100 epochs. Validation accuracy in %, best epoch of each run.
 **Figure 1.** Validation accuracy by ensemble size, mean ± standard deviation over three seeds. Points are shifted sideways
 slightly for readability.
 
-The same 12 runs were done on an Apple M4 Pro (CPU) and an RTX 3090 (GPU). The averages differ by at most 0.5 points, with
-the largest difference for a single member, where seeds also differ most. All pruning results below use the Mac runs.
+The same 12 runs were done on an Apple M4 Pro (CPU) and an RTX 3090 (GPU). The averages differ by at most 0.5 points,
+with the largest difference for a single member, where seeds also differ most. Sections 3 to 5 use the Mac runs, section
+8 the GPU runs.
 
 ## 2. Number of epochs
 
@@ -115,7 +119,7 @@ at the same size, the methods differ in accuracy but not in cost.
 
 Forward and diversity were tried in the [pruning notebook](../notebooks/README.md). Members were chosen on one half of the
 `select` data and measured on the other half, so these numbers can't be compared with the table above. They are for trying
-things out, and neither method has been scored on the explore data yet. Accuracy in %, without retraining.
+things out. Section 8 has a proper test of both methods, on the GPU-trained ensembles. Accuracy in %, without retraining.
 
 | Members | Method | 1101 | 1102 | 1103 | Mean | Against greedy (95% CI) |
 |---|---|---:|---:|---:|---:|---:|
@@ -231,13 +235,166 @@ Measured one run at a time, on an RTX 3090 and on the CPU of the same machine.
 The GPU helps most for PolyLUT and not at all for LogicNet-S. Running 3 trainings at once on one GPU gives about 2.7 times
 the total speed. Going from 3 to 12 at once adds little (2.9 times).
 
-## Not known yet
+## 7. Recreating AmigoLUT's results
 
-- Whether any of this holds for LogicNets and PolyLUT. Their 24 runs are in progress, with 200 epochs for LogicNet-S and
-  100 for PolyLUT-XXS.
+The ensembles trained here, before any pruning, next to the ones in the
+[AmigoLUT paper](https://kastner.ucsd.edu/wp-content/uploads/2025/01/admin/fpga25-amigoLUT.pdf). Accuracy in %, trained on the
+GPU, mean ± standard deviation over three seeds. NeuraLUT-XS and PolyLUT-XXS had 100 epochs, LogicNet-S 200.
+
+| Model | Members | Paper | 1101 | 1102 | 1103 | Here, mean ± SD | Difference (points) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| NeuraLUT-XS | 1 | 65.6 | 67.47 | 64.90 | 66.28 | 66.22 ± 1.29 | +0.6 |
+| NeuraLUT-XS | 4 | 71.1 | 70.34 | 70.30 | 70.49 | 70.38 ± 0.10 | −0.7 |
+| NeuraLUT-XS | 8 | 72.0 | 71.98 | 71.63 | 72.14 | 71.92 ± 0.26 | −0.1 |
+| NeuraLUT-XS | 16 | 72.9 | 72.64 | 72.67 | 72.49 | 72.60 ± 0.10 | −0.3 |
+| LogicNet-S | 1 | 69.8 | 68.52 | 69.46 | 68.55 | 68.84 ± 0.54 | −1.0 |
+| LogicNet-S | 4 | 72.0 | 72.17 | 71.78 | 71.89 | 71.95 ± 0.20 | −0.1 |
+| LogicNet-S | 8 | 72.5 | 72.56 | 72.75 | 72.49 | 72.60 ± 0.13 | +0.1 |
+| LogicNet-S | 16 | 72.9 | 73.03 | 72.88 | 72.89 | 72.93 ± 0.08 | 0.0 |
+| PolyLUT-XXS | 1 | 68.0 | 67.46 | 65.96 | 66.29 | 66.57 ± 0.79 | −1.4 |
+| PolyLUT-XXS | 4 | 71.5 | 71.12 | 71.15 | 71.15 | 71.14 ± 0.02 | −0.4 |
+| PolyLUT-XXS | 8 | 72.1 | 71.96 | 71.88 | 71.98 | 71.94 ± 0.05 | −0.2 |
+| PolyLUT-XXS | 16 | 72.7 | 72.30 | 72.46 | 72.73 | 72.50 ± 0.21 | −0.2 |
+
+The paper gives no ± for its numbers and doesn't say how many seeds it used. NeuraLUT-XS with 4 and 16 members comes from its
+Table 4. The other paper values were read from Figure 9.
+
+- All nine ensembles are within 0.7 points of the paper, and eight of them within 0.4.
+- Accuracy levels off in the same way: most of the gain comes from the first 4 members, and little from going from 8 to 16.
+- Single networks differ more, by up to 1.4 points. The ones here have the same shared input and output layers as the
+  ensembles. The authors' saved settings for NeuraLUT and PolyLUT don't, so that row is not a like-for-like comparison.
+
+This is close to the paper, but not an exact reproduction:
+
+- **Other data.** The paper reports test accuracy. The numbers here are validation accuracy, and the same data picked the best
+  epoch, so they may be slightly high.
+- **Less training.** The authors' saved settings use 1,000 epochs. The runs here also train on about 20% fewer jets, because
+  some are kept apart for pruning and testing.
+- **Ties.** Here a tie between classes goes to the first class, as in the authors' code. Section 1 splits ties evenly, so its
+  NeuraLUT averages differ by up to 0.2 points.
+- **Hardware.** The LUT counts and speeds in the paper have not been checked, because no circuit has been through Vivado.
+
+## 8. Pruning all three architectures
+
+The same experiment as in section 3, now with the GPU-trained ensembles of section 7 and all three architectures. It adds the
+forward and diversity methods. Members were chosen on the `select` data, and the choices were fixed before any of them was
+scored on the explore data. Nothing was retrained. Explore accuracy in %, mean ± standard deviation over three seeds.
+
+| Members | Method | NeuraLUT-XS | LogicNet-S | PolyLUT-XXS |
+|---|---|---:|---:|---:|
+| 8 | Trained directly | 72.09 ± 0.17 | 72.72 ± 0.04 | 72.08 ± 0.17 |
+| 16 → 8 | Forward | 70.78 ± 0.18 | 71.45 ± 0.48 | 70.16 ± 0.63 |
+| 16 → 8 | Greedy | 70.90 ± 0.29 | 71.15 ± 0.22 | 70.15 ± 0.76 |
+| 16 → 8 | Accuracy | 65.84 ± 5.35 | 68.74 ± 1.56 | 67.67 ± 0.68 |
+| 16 → 8 | Diversity | 65.67 ± 4.46 | 69.55 ± 1.85 | 64.43 ± 6.09 |
+| 16 → 8 | Random (mean of 32) | 65.93 ± 1.09 | 68.28 ± 0.11 | 66.14 ± 1.12 |
+| 4 | Trained directly | 70.69 ± 0.28 | 72.20 ± 0.06 | 71.31 ± 0.03 |
+| 16 → 4 | Exhaustive | 67.26 ± 1.85 | 67.62 ± 1.64 | 65.19 ± 1.66 |
+| 16 → 4 | Forward | 67.26 ± 1.85 | 67.62 ± 1.64 | 65.19 ± 1.66 |
+| 16 → 4 | Greedy | 67.14 ± 2.04 | 66.47 ± 0.66 | 65.20 ± 1.77 |
+| 16 → 4 | Accuracy | 63.88 ± 1.12 | 63.17 ± 4.46 | 62.56 ± 2.24 |
+| 16 → 4 | Diversity | 56.57 ± 3.46 | 65.81 ± 3.28 | 61.96 ± 0.69 |
+| 16 → 4 | Random (mean of 32) | 55.63 ± 1.59 | 60.64 ± 0.28 | 57.07 ± 0.36 |
+
+![Accuracy against ensemble size for NeuraLUT-XS, LogicNet-S and PolyLUT-XXS. In all three, training directly is best, forward and greedy are close together below it, and accuracy and random are lower.](figures/architectures.svg)
+
+**Figure 7.** Pruning 16-member ensembles of each architecture, without retraining. Mean ± standard deviation over three seeds.
+Points are shifted sideways slightly for readability. Diversity is left out here and shown in Figure 8.
+
+![Accuracy of every method and seed. Keeping 4 of 16, forward and exhaustive search are 3.4, 4.6 and 6.1 points below training directly for NeuraLUT-XS, LogicNet-S and PolyLUT-XXS.](figures/architectures-seeds.svg)
+
+**Figure 8.** The same accuracies seed by seed, with all methods. Circles are the three seeds and thick bars their mean. The
+dashed line is an ensemble trained directly at the same size. The numbers are its accuracy and, for the other rows, the
+distance to it in points.
+
+- The pattern is the same for all three. Without retraining, every method is below training directly on every seed.
+- Forward and greedy are the best methods everywhere. They are 1.2 to 1.9 points behind training directly when keeping 8, and
+  3.4 to 6.1 points behind when keeping 4.
+- Forward and greedy can't be told apart. The largest difference is 1.15 points for LogicNet-S with 4 members, and it comes
+  from one seed.
+- When keeping 4, forward picked exactly the same members as the exhaustive search in all nine cases. Greedy did so in four. So
+  forward finds the group with the lowest loss without trying all 1,820, but that group is still well below training directly.
+- When keeping 8, forward's choice was always among the nine best of all 12,870 groups by loss. The very best group was only
+  0.15 points more accurate on average, measured on the data used for choosing.
+- Keeping the most accurate or the most different members is unreliable. The result depends a lot on the seed, and in some
+  cases it is worse than the average random choice.
+- A LogicNet-S member costs about 300 estimated LUTs, against about 100 for the other two. Within one architecture the methods
+  cost nearly the same.
+
+The architectures differ in size and training length, so this does not show which one is best.
+
+<details>
+<summary>Every seed, with the difference from training directly and the estimated LUTs</summary>
+
+| Model | Members | Method | 1101 | 1102 | 1103 | Mean ± SD | Against direct (95% CI) | Est. LUTs |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| NeuraLUT-XS | 16 | Trained directly | 72.76 | 72.77 | 72.75 | 72.76 ± 0.01 | – | 1601 |
+| NeuraLUT-XS | 8 | Trained directly | 72.22 | 71.91 | 72.15 | 72.09 ± 0.17 | – | 783 |
+| NeuraLUT-XS | 16 → 8 | Forward | 70.59 | 70.80 | 70.94 | 70.78 ± 0.18 | −1.32 ± 0.69 | 781 |
+| NeuraLUT-XS | 16 → 8 | Greedy | 70.59 | 71.17 | 70.94 | 70.90 ± 0.29 | −1.20 ± 1.11 | 783 |
+| NeuraLUT-XS | 16 → 8 | Accuracy | 59.84 | 67.55 | 70.12 | 65.84 ± 5.35 | −6.26 ± 13.49 | 786 |
+| NeuraLUT-XS | 16 → 8 | Diversity | 60.84 | 66.55 | 69.62 | 65.67 ± 4.46 | −6.42 ± 11.24 | 786 |
+| NeuraLUT-XS | 16 → 8 | Random (mean of 32) | 66.61 | 64.67 | 66.51 | 65.93 ± 1.09 | −6.17 ± 2.31 | 786 |
+| NeuraLUT-XS | 4 | Trained directly | 70.39 | 70.96 | 70.70 | 70.69 ± 0.28 | – | 377 |
+| NeuraLUT-XS | 16 → 4 | Exhaustive | 68.74 | 65.18 | 67.85 | 67.26 ± 1.85 | −3.43 ± 5.27 | 377 |
+| NeuraLUT-XS | 16 → 4 | Forward | 68.74 | 65.18 | 67.85 | 67.26 ± 1.85 | −3.43 ± 5.27 | 377 |
+| NeuraLUT-XS | 16 → 4 | Greedy | 68.74 | 64.84 | 67.85 | 67.14 ± 2.04 | −3.54 ± 5.73 | 377 |
+| NeuraLUT-XS | 16 → 4 | Accuracy | 63.28 | 65.18 | 63.19 | 63.88 ± 1.12 | −6.80 ± 2.25 | 379 |
+| NeuraLUT-XS | 16 → 4 | Diversity | 53.54 | 55.85 | 60.33 | 56.57 ± 3.46 | −14.11 ± 8.34 | 381 |
+| NeuraLUT-XS | 16 → 4 | Random (mean of 32) | 55.98 | 53.89 | 57.02 | 55.63 ± 1.59 | −15.06 ± 4.43 | 381 |
+| LogicNet-S | 16 | Trained directly | 73.28 | 73.26 | 73.31 | 73.28 ± 0.03 | – | 4823 |
+| LogicNet-S | 8 | Trained directly | 72.72 | 72.76 | 72.68 | 72.72 ± 0.04 | – | 2406 |
+| LogicNet-S | 16 → 8 | Forward | 71.24 | 71.12 | 72.00 | 71.45 ± 0.48 | −1.27 ± 1.28 | 2401 |
+| LogicNet-S | 16 → 8 | Greedy | 71.24 | 70.90 | 71.32 | 71.15 ± 0.22 | −1.57 ± 0.64 | 2387 |
+| LogicNet-S | 16 → 8 | Accuracy | 69.71 | 66.94 | 69.57 | 68.74 ± 1.56 | −3.98 ± 3.95 | 2402 |
+| LogicNet-S | 16 → 8 | Diversity | 67.75 | 71.44 | 69.46 | 69.55 ± 1.85 | −3.17 ± 4.54 | 2391 |
+| LogicNet-S | 16 → 8 | Random (mean of 32) | 68.16 | 68.38 | 68.31 | 68.28 ± 0.11 | −4.44 ± 0.27 | 2397 |
+| LogicNet-S | 4 | Trained directly | 72.26 | 72.15 | 72.20 | 72.20 ± 0.06 | – | 1198 |
+| LogicNet-S | 16 → 4 | Exhaustive | 67.19 | 66.23 | 69.43 | 67.62 ± 1.64 | −4.59 ± 4.03 | 1191 |
+| LogicNet-S | 16 → 4 | Forward | 67.19 | 66.23 | 69.43 | 67.62 ± 1.64 | −4.59 ± 4.03 | 1191 |
+| LogicNet-S | 16 → 4 | Greedy | 67.19 | 66.34 | 65.89 | 66.47 ± 0.66 | −5.73 ± 1.56 | 1183 |
+| LogicNet-S | 16 → 4 | Accuracy | 58.02 | 65.69 | 65.80 | 63.17 ± 4.46 | −9.03 ± 11.20 | 1187 |
+| LogicNet-S | 16 → 4 | Diversity | 62.03 | 67.56 | 67.84 | 65.81 ± 3.28 | −6.39 ± 8.27 | 1170 |
+| LogicNet-S | 16 → 4 | Random (mean of 32) | 60.95 | 60.59 | 60.39 | 60.64 ± 0.28 | −11.56 ± 0.62 | 1185 |
+| PolyLUT-XXS | 16 | Trained directly | 72.53 | 72.59 | 73.03 | 72.72 ± 0.28 | – | 1599 |
+| PolyLUT-XXS | 8 | Trained directly | 72.26 | 71.92 | 72.07 | 72.08 ± 0.17 | – | 781 |
+| PolyLUT-XXS | 16 → 8 | Forward | 69.44 | 70.58 | 70.46 | 70.16 ± 0.63 | −1.92 ± 1.96 | 787 |
+| PolyLUT-XXS | 16 → 8 | Greedy | 69.29 | 70.72 | 70.45 | 70.15 ± 0.76 | −1.93 ± 2.30 | 783 |
+| PolyLUT-XXS | 16 → 8 | Accuracy | 67.51 | 67.08 | 68.41 | 67.67 ± 0.68 | −4.41 ± 1.63 | 781 |
+| PolyLUT-XXS | 16 → 8 | Diversity | 67.59 | 68.29 | 57.42 | 64.43 ± 6.09 | −7.65 ± 15.12 | 783 |
+| PolyLUT-XXS | 16 → 8 | Random (mean of 32) | 65.11 | 65.97 | 67.33 | 66.14 ± 1.12 | −5.94 ± 2.99 | 784 |
+| PolyLUT-XXS | 4 | Trained directly | 71.33 | 71.27 | 71.33 | 71.31 ± 0.03 | – | 380 |
+| PolyLUT-XXS | 16 → 4 | Exhaustive | 65.34 | 63.46 | 66.77 | 65.19 ± 1.66 | −6.12 ± 4.05 | 382 |
+| PolyLUT-XXS | 16 → 4 | Forward | 65.34 | 63.46 | 66.77 | 65.19 ± 1.66 | −6.12 ± 4.05 | 382 |
+| PolyLUT-XXS | 16 → 4 | Greedy | 65.14 | 63.46 | 66.99 | 65.20 ± 1.77 | −6.11 ± 4.32 | 381 |
+| PolyLUT-XXS | 16 → 4 | Accuracy | 60.83 | 61.76 | 65.09 | 62.56 ± 2.24 | −8.75 ± 5.54 | 377 |
+| PolyLUT-XXS | 16 → 4 | Diversity | 61.16 | 62.45 | 62.25 | 61.96 ± 0.69 | −9.35 ± 1.77 | 377 |
+| PolyLUT-XXS | 16 → 4 | Random (mean of 32) | 56.79 | 56.93 | 57.48 | 57.07 ± 0.36 | −14.24 ± 0.88 | 379 |
+
+</details>
+
+## Next steps
+
+In this order. Each step is compared with an ensemble trained directly at the same size, which gets the same extra help, over
+three seeds.
+
+1. **Forward + retraining.** Retrain what forward kept, at 8 and 4 members, for all three architectures. This shows whether
+   retraining closes the gap for LogicNets and PolyLUT too, as it did for NeuraLUT.
+2. **Forward + learned aggregation.** Give each member a weight instead of just adding the outputs, then a weight per member
+   and class. After that, quantized stacking, so that the weights stay cheap in hardware.
+3. **Knowledge distillation.** Train the pruned ensemble to copy the outputs of the original 16 members.
+4. **Pruning-aware joint training.** Train the large ensemble so that it already expects to lose members.
+5. **Hardware-aware heterogeneous pruning.** Mix members of different types and sizes, and choose them by accuracy and cost
+   together. This needs real LUT counts and clock speeds from Vivado first.
+
+**Lower priority: other ways of choosing members.** These are forward + local search, error correlation, double-fault, K-means
+clustering, class-aware and learned weight-based pruning. Forward already finds the best or nearly the best group by loss
+(section 8), so there is little left to gain before retraining. They could still help if they pick members that retrain better.
+
+**Still to measure**
+
 - Explore accuracy of the retrained ensembles.
-- Retraining after 16 → 8, after other pruning methods, or for more than 20 epochs.
-- Whether greedy keeps a small advantage over random after retraining. That needs more seeds.
-- Explore accuracy of the forward and diversity methods.
+- Whether greedy or forward keeps a small advantage over random after retraining. That needs more seeds.
+- Retraining for more than 20 epochs.
 - Real hardware cost. No circuit has been through Vivado, so LUT counts are estimates and clock speed is unknown.
 - Accuracy on the final test data, which is kept for the end.
