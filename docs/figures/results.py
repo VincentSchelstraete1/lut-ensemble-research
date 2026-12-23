@@ -1,6 +1,6 @@
 """Draw the extra figures of docs/RESULTS.md from result files. The style comes from make.py.
 
-    uv run --no-project --with matplotlib python docs/figures/results.py CPU GPU LONG
+    uv run --no-project --with matplotlib --with scipy python docs/figures/results.py CPU GPU LONG
 
 CPU   folder with the NeuraLUT-XS baselines xsN-SEED trained on the Mac
 GPU   runs folder with baseline/neuralut-xs-nN-sSEED and convergence/{logicnets-s,polylut-xxs}-n4

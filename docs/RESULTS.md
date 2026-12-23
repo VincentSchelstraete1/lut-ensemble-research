@@ -77,9 +77,17 @@ LUT counts are estimates.
 - **Random** keeps random members. Each value is the average of 32 random choices.
 - **Exhaustive** tries every possible choice and keeps the one with the lowest loss.
 
-![Accuracy after pruning. Keeping 8 of 16: trained directly 72.0%, greedy 70.5%, accuracy 70.0%, random 65.9%. Keeping 4 of 16: trained directly 70.9%, exhaustive search 67.0%, greedy 66.4%, accuracy 62.0%, random 56.4%.](figures/pruning.svg)
+![Two panels. Accuracy at 16, 8 and 4 members: trained directly 72.7%, 72.0% and 70.9%; greedy 70.5% at 8 and 66.4% at 4; accuracy 70.0% and 62.0%; random 65.9% and 56.4%. Differences from training directly with 95% intervals: at 8 members greedy -1.6 ± 0.3, accuracy -2.1 ± 3.5, random -6.1 ± 2.6; at 4 members exhaustive -3.9 ± 3.3, greedy -4.5 ± 2.7, accuracy -8.9 ± 4.4, random -14.5 ± 2.9.](figures/pruning.svg)
 
-**Figure 3.** Explore accuracy after pruning ensembles of 16 members. Circles are the three seeds and thick bars their mean.
+**Figure 3.** Pruning NeuraLUT-XS ensembles of 16 members, without retraining. (a) Accuracy on data not used for
+training or pruning, mean ± standard deviation over three seeds. Points are shifted sideways slightly for
+readability. (b) Difference from an ensemble trained directly at the same size, paired by seed, with 95%
+t-intervals. Random is averaged over 32 choices per seed. Exhaustive is the best of all 1,820 groups of 4, chosen on
+separate data.
+
+![Accuracy after pruning. Keeping 8 of 16: trained directly 72.0%, greedy 70.5%, accuracy 70.0%, random 65.9%. Keeping 4 of 16: trained directly 70.9%, exhaustive search 67.0%, greedy 66.4%, accuracy 62.0%, random 56.4%.](figures/pruning-seeds.svg)
+
+**Figure 4.** The same accuracies seed by seed. Circles are the three seeds and thick bars their mean.
 The dashed line is an ensemble trained directly at the same size, and the number in brackets is the distance to it in points.
 
 The estimated LUTs depend almost only on how many members are kept: about 100 per member, whichever method picks them. So
@@ -110,13 +118,13 @@ The ensembles trained directly with 4 members got the same extra training. Valid
 
 ![(a) Average validation accuracy before and after 20 extra epochs: pruned 65.8% to 70.9%, trained directly 70.7% to 70.5%. (b) Distance of the pruned ensembles to the directly trained ones: -4.8 points before retraining, +0.3 after.](figures/recovery.svg)
 
-**Figure 4.** Retraining 4-member ensembles for 20 epochs, on validation data. (a) Accuracy before and after. Thick lines
+**Figure 5.** Retraining 4-member ensembles for 20 epochs, on validation data. (a) Accuracy before and after. Thick lines
 are the mean, thin lines the three seeds. (b) How far the pruned ensembles are from the directly trained ones before their
 extra training. Bars are the mean, circles the seeds. "After" is the best of the 20 epochs.
 
 ![Validation accuracy during 20 extra epochs. The pruned ensembles start near 66% and reach the directly trained ones within a few epochs.](figures/retraining.svg)
 
-**Figure 5.** Validation accuracy after each of the 20 extra epochs. Thick lines are the mean over three seeds, thin lines the
+**Figure 6.** Validation accuracy after each of the 20 extra epochs. Thick lines are the mean over three seeds, thin lines the
 single seeds.
 
 - Most of the recovery happens in the first epoch, from 65.8% to 69.9% on average.

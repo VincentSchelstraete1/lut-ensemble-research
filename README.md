@@ -27,12 +27,13 @@ with 4, 71.9% with 8 and 72.5% with 16.
 The 16-member ensembles were then pruned in three simple ways. Greedy keeps dropping the member whose removal hurts the
 group least. Accuracy keeps the members that do best on their own. Random keeps random members.
 
-![Accuracy after pruning. Keeping 8 of 16: trained directly 72.0%, greedy 70.5%, accuracy 70.0%, random 65.9%. Keeping 4 of 16: trained directly 70.9%, exhaustive search 67.0%, greedy 66.4%, accuracy 62.0%, random 56.4%.](docs/figures/pruning.svg)
+![Two panels. Accuracy at 16, 8 and 4 members: trained directly 72.7%, 72.0% and 70.9%; greedy 70.5% at 8 and 66.4% at 4; accuracy 70.0% and 62.0%; random 65.9% and 56.4%. Differences from training directly with 95% intervals: at 8 members greedy -1.6 ± 0.3, accuracy -2.1 ± 3.5, random -6.1 ± 2.6; at 4 members exhaustive -3.9 ± 3.3, greedy -4.5 ± 2.7, accuracy -8.9 ± 4.4, random -14.5 ± 2.9.](docs/figures/pruning.svg)
 
-**Figure 1.** Accuracy after pruning NeuraLUT-XS ensembles of 16 members, without retraining, on data not used for training
-or pruning. Circles are the three seeds and thick bars their mean. The dashed line is an ensemble trained directly at the
-same size, and the number in brackets is the distance to it in points. Random is averaged over 32 choices per seed.
-Exhaustive search takes the best of all 1,820 groups of 4, chosen on separate data.
+**Figure 1.** Pruning NeuraLUT-XS ensembles of 16 members, without retraining. (a) Accuracy on data not used for
+training or pruning, mean ± standard deviation over three seeds. Points are shifted sideways slightly for
+readability. (b) Difference from an ensemble trained directly at the same size, paired by seed, with 95%
+t-intervals. Random is averaged over 32 choices per seed. Exhaustive is the best of all 1,820 groups of 4, chosen on
+separate data.
 
 Greedy works best of the three, but it still ends up 1.6 to 4.5 points below an ensemble trained directly at the same size,
 for about the same estimated LUTs. Nothing was retrained here.
@@ -157,7 +158,7 @@ done
 Finally, redraw the figures in `docs/figures/`:
 
 ```bash
-uv run --no-project --with matplotlib python docs/figures/make.py
+uv run --no-project --with matplotlib --with scipy python docs/figures/make.py
 ```
 
 The numbers will be close to the ones above but not identical, since training differs slightly between machines.
