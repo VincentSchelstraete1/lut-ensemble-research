@@ -3,7 +3,7 @@
 | Option | Meaning | Status |
 |---|---|---|
 | `--device cpu` | any machine | verified |
-| `--device cuda` | NVIDIA GPU | written, **never run**: no GPU was available |
+| `--device cuda` | NVIDIA GPU | all tests pass on one RTX 3090 (2026-12-22). Two cards at once: not tested |
 | `--device auto` | CUDA if present, else CPU. Never MPS. | default |
 | `--device mps` | Apple GPU | does not work with PyTorch 1.13.1 |
 
@@ -26,8 +26,8 @@ warm-up, because Brevitas compiles its quantizers and a new process rounds diffe
 
 ## Setting up a Linux machine with NVIDIA GPUs
 
-Written for two RTX 3090 cards. **None of this has been run on a GPU yet**: the package versions were only
-resolved, not installed.
+Written for two RTX 3090 cards. Installed and tested on 2026-12-22 on one of them: Ubuntu 24.04, driver
+595.99, all GPU tests passed. Queueing over two cards has not been tried.
 
 **Requirements.** Linux x86-64 with glibc 2.28 or newer, [uv](https://docs.astral.sh/uv/) and git. PyTorch
 1.13.1 brings its own CUDA 11.7, so only the NVIDIA driver must be there. Version 515.43 or newer is safe:

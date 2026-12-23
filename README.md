@@ -23,10 +23,28 @@ of a trained ensemble to keep:
 - **Accuracy** keeps the members that are most accurate on their own.
 - **Random** keeps random members, averaged over 32 choices per seed.
 
-![Accuracy after pruning 16 members, mean of three seeds. Pruned to 8: trained directly 72.0%, greedy 70.5%, accuracy 70.0%, random 65.9%. Pruned to 4: trained directly 70.9%, greedy 66.4%, accuracy 62.0%, random 56.4%.](docs/figures/pruning.svg)
+![Two panels. Accuracy at 16, 8 and 4 members: trained directly 72.7%, 72.0% and 70.9%; greedy 70.5% at 8 and 66.4% at 4; accuracy 70.0% and 62.0%; random 65.9% and 56.4%. Differences from training directly with 95% intervals: at 8 members greedy -1.6 ± 0.3, accuracy -2.1 ± 3.5, random -6.1 ± 2.6; at 4 members greedy -4.5 ± 2.7, accuracy -8.9 ± 4.4, random -14.5 ± 2.9.](docs/figures/pruning.svg)
+
+**Figure 1.** Pruning NeuraLUT-XS ensembles of 16 members, without retraining. (a) Accuracy on data not used for
+training or pruning, mean ± standard deviation over three seeds. Points are shifted sideways slightly for
+readability. (b) Difference from an ensemble trained directly at the same size, paired by seed, with 95%
+t-intervals. Random is averaged over 32 choices per seed.
 
 Greedy comes closest, but stays 1.6 to 4.5 points below an ensemble trained directly at the same size, at nearly the
-same estimated LUT cost. The pruned ensembles were not retrained. Closing this gap is the next goal.
+same estimated LUT cost. These pruned ensembles were not retrained.
+
+**A short retraining may close the gap.** In a first test with one seed, the 4 members that greedy kept from 16 were
+trained for 20 more epochs. Validation accuracy rose from 67.2% to 71.1%, most of it in the first few epochs. A
+4-member ensemble trained directly had 70.9%, and the same extra training did not improve it. Two more seeds are
+needed before drawing a conclusion.
+
+![Validation accuracy over 20 additional epochs. Pruned from 16 members: 67.2% before, 69.8% after one epoch, 71.1% at the end. Trained directly: 70.9% before, 70.4% at the end.](docs/figures/finetuning.svg)
+
+**Figure 2.** Validation accuracy of 4-member ensembles during 20 additional epochs (one seed). Epoch 0 is before the
+additional training, and the dotted line marks the directly trained ensemble at that point.
+
+**In progress:** training baselines for NeuraLUT, LogicNets and PolyLUT on a GPU, with 1, 4, 8 and 16 members and
+three seeds each. The next step is to see whether pruning followed by retraining works for all three.
 
 ## Set up
 

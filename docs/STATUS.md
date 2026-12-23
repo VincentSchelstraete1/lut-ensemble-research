@@ -34,7 +34,7 @@ is verified in simulation only, so clock speed is unknown. See [HARDWARE.md](HAR
 
 ## Not verified
 
-1. **CUDA.** The code, tests and [setup guide](DEVICES.md) exist but have never run on a GPU.
+1. **Two GPUs at once.** All tests pass on one RTX 3090, see [DEVICES.md](DEVICES.md).
 2. **100 epochs** for LogicNets and PolyLUT, and for sizes other than N=4. The archive used 1,000.
 3. **PolyLUT-XS** structure: the paper's table and the archive disagree.
 4. **Member output bits**: the paper says 2, the archive 3 or 4. The archive is followed.
@@ -43,8 +43,8 @@ is verified in simulation only, so clock speed is unknown. See [HARDWARE.md](HAR
    tests. Nothing is known about their accuracy.
 7. **Final evaluation** has no code, on purpose. It needs a written plan first.
 
-8. **Seed comparisons of pruning strategies** on real data. No full-length ensemble has been pruned yet, so
-   those tables have only been filled by smoke runs and tests.
+8. **Seed comparisons of pruning strategies** beyond NeuraLUT-XS. Its first results, with three
+   seeds, are in the [README](../README.md).
 
 Explore rows are reused across experiments, so choosing methods by explore results gradually becomes
 optimistic. The final comparison should use untouched rows, once.

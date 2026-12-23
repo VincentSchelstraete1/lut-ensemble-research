@@ -1,5 +1,5 @@
 # Linux x86-64, Python 3.10, CUDA 11.7. The same versions as docs/baseline/requirements-lock.txt, except
-# that torch and torchvision are their CUDA builds. Resolved with uv, NEVER INSTALLED on a GPU machine yet.
+# that torch and torchvision are their CUDA builds. Resolved with uv, installed on an RTX 3090 machine.
 # Install steps: docs/DEVICES.md. Brevitas and this repository are installed separately.
 certifi==2026.11.20 \
     --hash=sha256:7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f \
