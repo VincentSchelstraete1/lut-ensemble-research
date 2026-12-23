@@ -27,13 +27,12 @@ with 4, 71.9% with 8 and 72.5% with 16.
 The 16-member ensembles were then pruned in three simple ways. Greedy keeps dropping the member whose removal hurts the
 group least. Accuracy keeps the members that do best on their own. Random keeps random members.
 
-![Two panels. Accuracy at 16, 8 and 4 members: trained directly 72.7%, 72.0% and 70.9%; greedy 70.5% at 8 and 66.4% at 4; accuracy 70.0% and 62.0%; random 65.9% and 56.4%. Differences from training directly with 95% intervals: at 8 members greedy -1.6 ± 0.3, accuracy -2.1 ± 3.5, random -6.1 ± 2.6; at 4 members exhaustive -3.9 ± 3.3, greedy -4.5 ± 2.7, accuracy -8.9 ± 4.4, random -14.5 ± 2.9.](docs/figures/pruning.svg)
+![Accuracy after pruning. Keeping 8 of 16: trained directly 72.0%, greedy 70.5%, accuracy 70.0%, random 65.9%. Keeping 4 of 16: trained directly 70.9%, exhaustive search 67.0%, greedy 66.4%, accuracy 62.0%, random 56.4%.](docs/figures/pruning.svg)
 
-**Figure 1.** Pruning NeuraLUT-XS ensembles of 16 members, without retraining. (a) Accuracy on data not used for
-training or pruning, mean ± standard deviation over three seeds. Points are shifted sideways slightly for
-readability. (b) Difference from an ensemble trained directly at the same size, paired by seed, with 95%
-t-intervals. Random is averaged over 32 choices per seed. Exhaustive is the best of all 1,820 groups of 4, chosen on
-separate data.
+**Figure 1.** Accuracy after pruning NeuraLUT-XS ensembles of 16 members, without retraining, on data not used for training
+or pruning. Circles are the three seeds and thick bars their mean. The dashed line is an ensemble trained directly at the
+same size, and the number in brackets is the distance to it in points. Random is averaged over 32 choices per seed.
+Exhaustive search takes the best of all 1,820 groups of 4, chosen on separate data.
 
 Greedy works best of the three, but it still ends up 1.6 to 4.5 points below an ensemble trained directly at the same size,
 for about the same estimated LUTs. Nothing was retrained here.
@@ -43,15 +42,24 @@ members, 1,820 in total, and kept the group with the lowest loss. It averages 67
 for one seed it picked exactly the same members. That is still 3.9 points below training 4 members directly, so choosing
 better members doesn't seem to be enough on its own.
 
-Retraining seems to help a lot. The 4 members greedy kept from one of the 16-member ensembles were trained for 20 more
-epochs. Validation accuracy went from 67.2% to 71.1%, mostly in the first few epochs. The ensemble trained directly
-with 4 members had 70.9%, and the same extra training didn't improve it. This is only one seed so far, and the other two
-still need to be run.
+Retraining closes the gap. The 4 members greedy kept from each 16-member ensemble were trained for 20 more epochs. On
+average, validation accuracy went from 65.8% to 70.9%, mostly in the first epoch. The ensembles trained directly with 4
+members had 70.7%, and the same extra training didn't improve them. The pruned ensembles catch up but aren't clearly
+better, since the difference is smaller than the spread between seeds. They also take longer to make, because 16 members
+have to be trained first.
 
-![Validation accuracy over 20 additional epochs. Pruned from 16 members: 67.2% before, 69.8% after one epoch, 71.1% at the end. Trained directly: 70.9% before, 70.4% at the end.](docs/figures/finetuning.svg)
+![(a) Average validation accuracy before and after 20 extra epochs: pruned 65.8% to 70.9%, trained directly 70.7% to 70.5%. (b) Distance of the pruned ensembles to the directly trained ones: -4.8 points before retraining, +0.3 after.](docs/figures/recovery.svg)
 
-**Figure 2.** Validation accuracy of 4-member ensembles during 20 additional epochs (one seed). Epoch 0 is before the
-additional training, and the dotted line marks the directly trained ensemble at that point.
+**Figure 2.** Retraining 4-member ensembles for 20 epochs, on validation data. (a) Accuracy before and after. Thick lines
+are the mean, thin lines the three seeds. (b) How far the pruned ensembles are from the directly trained ones before their
+extra training. Bars are the mean, circles the seeds. "After" is the best of the 20 epochs.
+
+![Validation accuracy during 20 extra epochs. The pruned ensembles start near 66% and reach the directly trained ones within a few epochs.](docs/figures/retraining.svg)
+
+**Figure 3.** Validation accuracy after each of the 20 extra epochs. Thick lines are the mean over three seeds, thin lines the
+single seeds.
+
+All numbers so far are in [docs/RESULTS.md](docs/RESULTS.md).
 
 The same sizes of NeuraLUT, LogicNets and PolyLUT are now being trained on a GPU, to see whether pruning and retraining
 works for all three.
@@ -136,18 +144,20 @@ done
 for e in runs/experiments/xs* runs/exhaustive/xs*; do lutens explore $e; done
 ```
 
-Retrain the pruned ensemble for 20 epochs, and do the same with the directly trained one to compare. Each takes about 8
-minutes on an M4 Pro.
+Retrain the pruned ensembles for 20 epochs, and do the same with the directly trained ones to compare. These 6 runs take
+just under an hour on an M4 Pro.
 
 ```bash
-lutens finetune runs/experiments/xs16-1101 --selector greedy --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/greedy-1101
-lutens finetune runs/experiments/xs4-1101 --selector unpruned --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/direct-1101
+for s in 1101 1102 1103; do
+  lutens finetune runs/experiments/xs16-$s --selector greedy --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/greedy-$s
+  lutens finetune runs/experiments/xs4-$s --selector unpruned --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/direct-$s
+done
 ```
 
-Finally, redraw the two figures in `docs/figures/`:
+Finally, redraw the figures in `docs/figures/`:
 
 ```bash
-uv run --no-project --with matplotlib --with scipy python docs/figures/make.py
+uv run --no-project --with matplotlib python docs/figures/make.py
 ```
 
 The numbers will be close to the ones above but not identical, since training differs slightly between machines.
