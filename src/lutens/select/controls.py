@@ -6,7 +6,6 @@ import random as _random
 import torch
 
 from . import selector
-from ..analyze import votes
 
 
 
@@ -61,6 +60,7 @@ def forward(p,k):
 @selector('diversity')
 def diversity(p, k):
     """Diversity based pruning: select members that are most different from each other"""
+    from ..analyze import votes   # here, because analyze imports this package
 
     keep = []
     remaining = list(range(p.n_members))
