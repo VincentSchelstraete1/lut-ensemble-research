@@ -5,4 +5,4 @@ This repository derives from LogicNets, Copyright (C) 2021 Xilinx, Inc, Apache L
 derivative works of LogicNets under the same licence, and the AmigoLUT ensemble code was developed
 in branches of the same project. Original file headers are kept.
 
-The [README](README.md#origins) lists the origin of each folder and what was changed.
+The [ORIGINS.md](docs/ORIGINS.md) lists the origin of each folder and what was changed.

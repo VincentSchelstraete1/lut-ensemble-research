@@ -1,0 +1,6 @@
+# The NeuraLUT part of baseline.yml, enough for the figures in the README. 100 epochs are checked for NeuraLUT.
+out: runs/baseline
+configs: [configs/neuralut/xs.yml]
+members: [1, 4, 8, 16]
+seeds: [1101, 1102, 1103]
+epochs: 100

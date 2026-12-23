@@ -6,146 +6,252 @@ focuses on making ensembles of LUT-based neural networks smaller while keeping t
 members and improving how their outputs are combined.
 
 The code started from the [AmigoLUT repo](https://github.com/oliviaweng/logicnets), which builds on LogicNets,
-PolyLUT and NeuraLUT. See [Origins](#origins).
+PolyLUT and NeuraLUT.
 
-## Results so far
+1. [Results so far](#1-results-so-far)
+2. [Install](#2-install)
+3. [Get the data](#3-get-the-data)
+4. [Check that it works](#4-check-that-it-works)
+5. [Reproduce results](#5-reproduce-results)
+6. [Adding pruning methods](#6-adding-pruning-methods)
+7. [Dashboard](#7-dashboard)
 
-NeuraLUT-XS ensembles on the jet classification task, trained for 100 epochs with three seeds each. These are early
-development results, and the final test data has not been used.
+## 1. Results so far
 
-**Larger ensembles are more accurate, with shrinking gains.** Average validation accuracy is 65.9% with 1 member,
-70.7% with 4, 71.9% with 8 and 72.5% with 16.
+These are early results for NeuraLUT-XS on the jet data, trained for 100 epochs with three seeds. The final
+test data hasn't been used yet.
 
-**Removing members alone does not yet beat training a smaller ensemble.** Three basic methods choose which members
-of a trained ensemble to keep:
+Bigger ensembles are more accurate, but each step up helps less. Average validation accuracy is 65.9% with 1 member, 70.7%
+with 4, 71.9% with 8 and 72.5% with 16.
 
-- **Greedy** repeatedly drops the member whose removal hurts the group least.
-- **Accuracy** keeps the members that are most accurate on their own.
-- **Random** keeps random members, averaged over 32 choices per seed.
+The 16-member ensembles were then pruned in three simple ways. Greedy keeps dropping the member whose removal hurts the
+group least. Accuracy keeps the members that do best on their own. Random keeps random members.
 
-![Two panels. Accuracy at 16, 8 and 4 members: trained directly 72.7%, 72.0% and 70.9%; greedy 70.5% at 8 and 66.4% at 4; accuracy 70.0% and 62.0%; random 65.9% and 56.4%. Differences from training directly with 95% intervals: at 8 members greedy -1.6 ± 0.3, accuracy -2.1 ± 3.5, random -6.1 ± 2.6; at 4 members greedy -4.5 ± 2.7, accuracy -8.9 ± 4.4, random -14.5 ± 2.9.](docs/figures/pruning.svg)
+![Two panels. Accuracy at 16, 8 and 4 members: trained directly 72.7%, 72.0% and 70.9%; greedy 70.5% at 8 and 66.4% at 4; accuracy 70.0% and 62.0%; random 65.9% and 56.4%. Differences from training directly with 95% intervals: at 8 members greedy -1.6 ± 0.3, accuracy -2.1 ± 3.5, random -6.1 ± 2.6; at 4 members exhaustive -3.9 ± 3.3, greedy -4.5 ± 2.7, accuracy -8.9 ± 4.4, random -14.5 ± 2.9.](docs/figures/pruning.svg)
 
 **Figure 1.** Pruning NeuraLUT-XS ensembles of 16 members, without retraining. (a) Accuracy on data not used for
 training or pruning, mean ± standard deviation over three seeds. Points are shifted sideways slightly for
 readability. (b) Difference from an ensemble trained directly at the same size, paired by seed, with 95%
-t-intervals. Random is averaged over 32 choices per seed.
+t-intervals. Random is averaged over 32 choices per seed. Exhaustive is the best of all 1,820 groups of 4, chosen on
+separate data.
 
-Greedy comes closest, but stays 1.6 to 4.5 points below an ensemble trained directly at the same size, at nearly the
-same estimated LUT cost. These pruned ensembles were not retrained.
+Greedy works best of the three, but it still ends up 1.6 to 4.5 points below an ensemble trained directly at the same size,
+for about the same estimated LUTs. Nothing was retrained here.
 
-**A short retraining may close the gap.** In a first test with one seed, the 4 members that greedy kept from 16 were
-trained for 20 more epochs. Validation accuracy rose from 67.2% to 71.1%, most of it in the first few epochs. A
-4-member ensemble trained directly had 70.9%, and the same extra training did not improve it. Two more seeds are
-needed before drawing a conclusion.
+To see whether a smarter method could close that gap, an exhaustive search tried every possible way to keep 4 of the 16
+members, 1,820 in total, and kept the group with the lowest loss. It averages 67.0%, only 0.6 points better than greedy, and
+for one seed it picked exactly the same members. That is still 3.9 points below training 4 members directly, so choosing
+better members doesn't seem to be enough on its own.
+
+Retraining seems to help a lot. The 4 members greedy kept from one of the 16-member ensembles were trained for 20 more
+epochs. Validation accuracy went from 67.2% to 71.1%, mostly in the first few epochs. The ensemble trained directly
+with 4 members had 70.9%, and the same extra training didn't improve it. This is only one seed so far, and the other two
+still need to be run.
 
 ![Validation accuracy over 20 additional epochs. Pruned from 16 members: 67.2% before, 69.8% after one epoch, 71.1% at the end. Trained directly: 70.9% before, 70.4% at the end.](docs/figures/finetuning.svg)
 
 **Figure 2.** Validation accuracy of 4-member ensembles during 20 additional epochs (one seed). Epoch 0 is before the
 additional training, and the dotted line marks the directly trained ensemble at that point.
 
-**In progress:** training baselines for NeuraLUT, LogicNets and PolyLUT on a GPU, with 1, 4, 8 and 16 members and
-three seeds each. The next step is to see whether pruning followed by retraining works for all three.
+The same sizes of NeuraLUT, LogicNets and PolyLUT are now being trained on a GPU, to see whether pruning and retraining
+works for all three.
 
-## Set up
+## 2. Install
 
-Python 3.10. Exact versions matter: PyTorch 1.13.1 and one specific Brevitas commit.
-
-```bash
-uv venv --python 3.10.20 .venv && source .venv/bin/activate
-```
+You need a Mac or Linux machine with git and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
-grep -v '^#' docs/baseline/requirements-lock.txt | uv pip install -r -
+git clone https://github.com/VincentSchelstraete1/lut-ensemble-research.git
+cd lut-ensemble-research
+uv venv --python 3.10.20 .venv
+source .venv/bin/activate
 ```
+
+Install the packages. On a Mac, or without an NVIDIA GPU:
+
+```bash
+uv pip install -r docs/baseline/requirements-lock.txt
+```
+
+On Linux with an NVIDIA GPU, use this instead (about 2 GB):
+
+```bash
+uv pip install --require-hashes --index-strategy unsafe-best-match --extra-index-url https://download.pytorch.org/whl/cu117 -r docs/requirements-cuda.txt
+```
+
+Then, on either:
 
 ```bash
 uv pip install --no-build-isolation --no-deps 'brevitas @ git+https://github.com/Xilinx/brevitas.git@67be9b58c1c63d3923cac430ade2552d0db67ba5'
-```
-
-```bash
 uv pip install --no-build-isolation --no-deps -e .
 ```
 
-For an NVIDIA GPU see [docs/DEVICES.md](docs/DEVICES.md).
+The versions are old on purpose (PyTorch 1.13.1), so please don't upgrade them. Each time you open a new terminal, go to
+this folder and run `source .venv/bin/activate` first.
 
-**Dataset.** The commands look for the CERNBox jet file at `--data`, then `$LUTENS_JSC_CERNBOX`, then
-`runs/jsc_cernbox.h5` (a link is fine). Its SHA-256 is checked on every read. Download instructions:
-[docs/baseline/REPRODUCIBILITY.md](docs/baseline/REPRODUCIBILITY.md), section 2.
+## 3. Get the data
 
-## Try it
+The models are trained on the [jet dataset on CERNBox](https://cernbox.cern.ch/s/jvFd5MoWhGs1l5v): 986,806 particle jets, each with 16
+measurements and one of 5 classes. The file is 197 MB, so it isn't in the repo.
 
-`--smoke` uses 2,048 training rows. It tests the pipeline, and its accuracies mean nothing.
+```bash
+mkdir -p runs
+curl -fL https://cernbox.cern.ch/s/jvFd5MoWhGs1l5v/download -o runs/jsc_cernbox.h5
+```
+
+## 4. Check that it works
+
+This trains a tiny ensemble, prunes it and scores it. It takes about a minute.
 
 ```bash
 lutens train --config configs/logicnets/s.yml --members 4 --seed 1101 --smoke --out runs/demo/ln4
-```
-
-```bash
 lutens select --run runs/demo/ln4 --keep 2 --smoke --out runs/demo/prune
-```
-
-```bash
 lutens explore runs/demo/prune
 ```
 
-## Watch it in the browser
+You should get a small table of accuracies around 20%. That is just guessing, because `--smoke` uses only 2,048 training
+rows. If you see the table, your setup works.
+
+## 5. Reproduce results
+
+Train the NeuraLUT ensembles first: 1, 4, 8 and 16 members with three seeds each, so 12 runs. One at a time this takes
+about 11 hours on an M4 Pro.
+
+```bash
+lutens queue plans/neuralut.yml --device cpu --jobs 3
+```
+
+On a GPU, use `--device cuda --gpus 0 --jobs 3` instead. You can stop with Ctrl-C and pick up later with the same command.
+Add `--status` to see how far it is.
+
+Next, prune the trained ensembles and score them. This takes a few minutes.
+
+```bash
+for s in 1101 1102 1103; do
+  lutens select --run runs/baseline/neuralut-xs-n16-s$s --keep 4 8 --selectors accuracy greedy random --out runs/experiments/xs16-$s
+  lutens select --run runs/baseline/neuralut-xs-n8-s$s --keep 4 --selectors accuracy greedy random --out runs/experiments/xs8-$s
+  lutens select --run runs/baseline/neuralut-xs-n4-s$s --keep 4 --selectors accuracy --out runs/experiments/xs4-$s
+  lutens select --run runs/baseline/neuralut-xs-n16-s$s --keep 4 --selectors exhaustive --out runs/exhaustive/xs16-$s
+done
+for e in runs/experiments/xs* runs/exhaustive/xs*; do lutens explore $e; done
+```
+
+Retrain the pruned ensemble for 20 epochs, and do the same with the directly trained one to compare. Each takes about 8
+minutes on an M4 Pro.
+
+```bash
+lutens finetune runs/experiments/xs16-1101 --selector greedy --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/greedy-1101
+lutens finetune runs/experiments/xs4-1101 --selector unpruned --keep 4 --epochs 20 --learning-rate 0.0003 --out runs/finetune/direct-1101
+```
+
+Finally, redraw the two figures in `docs/figures/`:
+
+```bash
+uv run --no-project --with matplotlib --with scipy python docs/figures/make.py
+```
+
+The numbers will be close to the ones above but not identical, since training differs slightly between machines.
+
+## 6. Adding pruning methods
+
+The pruning methods are in [`src/lutens/select/controls.py`](src/lutens/select/controls.py). Each one is a short function
+that gets the trained ensemble's scores and returns which members to keep. To add one, write it in that file (or in a new
+file in the same folder) and give it a name:
+
+```python
+@selector('lowest_loss')
+def lowest_loss(p, k):
+    """The k members with the lowest loss on their own."""
+    return sorted(range(p.n_members), key=lambda i: p.loss([i]))[:k]
+```
+
+`k` is how many members to keep, and `p` holds what you can use to choose them:
+
+| | |
+|---|---|
+| `p.n_members` | number of members, numbered from 0 |
+| `p.scores` | output of every member for every jet and class, as a tensor `[rows, members, classes]` |
+| `p.labels` | the correct class of every jet |
+| `p.accuracy()` | accuracy of each member on its own |
+| `p.loss([0, 3])` | cross-entropy loss of members 0 and 3 together |
+| `p.costs` | estimated LUTs of each member |
+
+Run it next to the existing methods by using its name:
+
+```bash
+lutens select --run runs/baseline/neuralut-xs-n16-s1101 --keep 4 8 --selectors lowest_loss greedy random --out runs/experiments/my-test
+lutens explore runs/experiments/my-test
+```
+
+`select` picks the members and saves the choice. `explore` then scores that choice on data the method never saw, and
+prints a table with accuracy, loss and estimated LUTs. Don't tune a method on the `explore` numbers, or they stop being a
+fair test. You can also see the result on the Pruning page of the [dashboard](#7-dashboard).
+
+For a fair comparison, look at three things: `random`, `greedy`, and an ensemble trained directly at the smaller size (the
+`unpruned` row of `xs4` or `xs8`). Use all three seeds before trusting a difference. If a method looks good, retrain what it
+kept with `lutens finetune`, as in section 5.
+
+These are the commands you'll use most. `lutens COMMAND --help` lists the options.
+
+| Command | What it does |
+|---|---|
+| `lutens train` | trains one ensemble |
+| `lutens queue` | trains everything listed in a file from `plans/` |
+| `lutens resume` | continues a run that was stopped |
+| `lutens analyze` | shows how much the members agree and differ |
+| `lutens select` | prunes with one or more methods |
+| `lutens explore` | scores the pruned ensembles |
+| `lutens finetune` | retrains a pruned ensemble |
+| `lutens report` | puts several experiments in one table |
+| `lutens cost` | estimates the LUTs of an ensemble |
+| `lutens export` | writes an ensemble as Verilog |
+| `lutens dashboard` | opens the dashboard |
+
+You can add new ways of combining the members in `src/lutens/combine/`, and new architectures in `src/lutens/models/`. The
+[developer guide](docs/DEVELOPER_GUIDE.md) has an example of each.
+
+## 7. Dashboard
+
+![Pruning page of the dashboard: accuracy against members kept for each method, and which of the 16 members greedy kept.](docs/figures/dashboard.png)
+
+The dashboard shows training as it runs, and compares models and pruning methods. It reads the `runs/` folder and never
+changes anything. You need [Node.js](https://nodejs.org) 20.19 or newer to build it once:
+
+```bash
+npm --prefix dashboard/web ci
+npm --prefix dashboard/web run build
+```
+
+After that, this opens it in your browser:
 
 ```bash
 lutens dashboard
 ```
 
-This shows live training, comparisons and pruning results. It only reads files, and only this computer can
-open it. The first time, it prints how to build the pages. Options and folders: [dashboard/README.md](dashboard/README.md).
+## Troubleshooting
 
-## Where things are
+- `lutens: command not found`: run `source .venv/bin/activate`.
+- The dataset isn't found: check that `runs/jsc_cernbox.h5` exists and that you are in the repo folder.
+- An output folder already exists: results are never overwritten, so pick another `--out`. To continue a stopped run, use
+  `lutens resume FOLDER`.
+- The queue stops starting new runs: the code changed while it was running, usually because of a `git pull`. Start it again.
 
-| Path | Contents |
+## Folders
+
+| | |
 |---|---|
-| `src/lutens/` | the framework |
-| `src/logicnets/` | NeuraLUT library, frozen. A test fails if it changes. |
-| `examples/jet_substructure/` | the original NeuraLUT study code (`study.py`), frozen and still runnable |
-| `reference/` | unmodified LogicNets and PolyLUT sources, archived configs, a few trained weights |
-| `configs/`, `protocols/` | baseline models; row-split manifests |
-| `tests/` | `python tests/run.py` |
-| `dashboard/` | local read-only pages to follow and compare experiments, see [its guide](dashboard/README.md) |
-
-| Guide | Read it to |
-|---|---|
-| [RUNNING.md](docs/RUNNING.md) | train baselines, with run times |
-| [DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md) | add a model, pruning method, combiner or hardware backend |
-| [COMPATIBILITY.md](docs/COMPATIBILITY.md) | use existing NeuraLUT runs |
-| [DISCREPANCIES.md](docs/DISCREPANCIES.md) | see where paper, archive and this project differ |
-| [HARDWARE.md](docs/HARDWARE.md) | understand cost estimates and the RTL plan |
-| [STATUS.md](docs/STATUS.md) | see what is verified, uncertain and next |
+| `src/lutens/` | the code of this project |
+| `src/logicnets/`, `reference/`, `examples/` | original NeuraLUT, LogicNets and PolyLUT code. Please don't edit these, the tests compare against them. |
+| `configs/`, `plans/` | model settings and lists of runs |
+| `tests/` | run them with `python tests/run.py`, about 5 minutes |
+| `docs/` | more detail on [hardware](docs/HARDWARE.md), [GPUs](docs/DEVICES.md) and everything else |
 
 ## Origins
 
-This repository derives from LogicNets, Copyright (C) 2021 Xilinx, Inc, Apache License 2.0
-([LICENSE.txt](LICENSE.txt), [AUTHORS.rst](AUTHORS.rst)). PolyLUT and NeuraLUT are themselves
-derivative works of LogicNets under the same licence, and the AmigoLUT ensemble code was developed
-in branches of the same project. Original file headers are kept.
-
-| Path | Origin | Changed here? |
-|---|---|---|
-| `src/logicnets/`, `examples/`, `evidence/` | commit `f8970781`, which descends from NeuraLUT `3eaeb444` | no |
-| `reference/logicnets/` | LogicNets branch, commit `26260fb3` | no, moved only |
-| `reference/polylut/` | PolyLUT branch, commit `6ca2a186` | no, moved only |
-| `src/lutens/models/member.py` | restructured from the three `models.py` files | yes |
-| `src/lutens/models/ensemble.py` | restructured from the three `ensemble.py` files | yes |
-| `src/lutens/models/polylut.py` | port of the PolyLUT neuron | yes: device handling, shared table code |
-| `src/lutens/data.py`, `train.py`, `metrics.py`, `select/controls.py` | restructured from `examples/jet_substructure/` | yes |
-
-The first commit holds the existing code as it was imported. Its authors, and who wrote which line, are in the full
-history: [oliviaweng/logicnets](https://github.com/oliviaweng/logicnets), and the original projects
-[LogicNets](https://github.com/Xilinx/logicnets), [PolyLUT](https://github.com/MartaAndronic/PolyLUT) and
-[NeuraLUT](https://github.com/MartaAndronic/NeuraLUT).
-
-Commit numbers in this file, in the documents and in experiment records refer to that full history, or to a
-fuller local copy of it. [docs/commit-map.txt](docs/commit-map.txt) translates them to this repository. Old
-training outputs, model files and examples that the project does not use are left out.
-
-The tags `source/neuralut`, `source/logicnets` and `source/polylut` hold the imported sources, and `source/study`
-the NeuraLUT study. The tests compare the frozen code with them.
+This repository derives from LogicNets, Copyright (C) 2021 Xilinx, Inc, Apache License 2.0 ([LICENSE.txt](LICENSE.txt),
+[AUTHORS.rst](AUTHORS.rst)), and includes work from [PolyLUT](https://github.com/MartaAndronic/PolyLUT),
+[NeuraLUT](https://github.com/MartaAndronic/NeuraLUT) and the [AmigoLUT repo](https://github.com/oliviaweng/logicnets).
+[docs/ORIGINS.md](docs/ORIGINS.md) lists where each part came from and what changed.
 
 ## Licence
 

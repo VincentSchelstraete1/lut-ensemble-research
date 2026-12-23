@@ -2,7 +2,8 @@
 
     uv run --no-project --with matplotlib --with scipy python docs/figures/make.py [RUNS]
 
-RUNS is a runs folder with experiments/xs{4,8,16}-SEED and finetune/{greedy,direct}-1101, default runs/.
+RUNS is a runs folder with experiments/xs{4,8,16}-SEED, exhaustive/xs16-SEED and finetune/{greedy,direct}-1101,
+default runs/.
 matplotlib and scipy are only needed here, so they are not part of the project environment.
 """
 import json
@@ -20,11 +21,10 @@ from scipy import stats
 HERE = Path(__file__).resolve().parent
 RUNS = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parents[1] / 'runs'
 SEEDS = 1101, 1102, 1103
-COLORS = dict(direct='k', greedy='#0072B2', accuracy='#D55E00', random='#7A7A7A')
-MARKERS = dict(direct='o', greedy='s', accuracy='^', random='D')
+COLORS = dict(direct='k', greedy='#0072B2', accuracy='#D55E00', random='#7A7A7A', exhaustive='#009E73')
+MARKERS = dict(direct='o', greedy='s', accuracy='^', random='D', exhaustive='v')
 LINES = dict(direct='-', greedy='--', accuracy='-.', random=':')
 NAMES = dict(direct='Trained directly', greedy='Greedy', accuracy='Accuracy', random='Random')
-METHODS = 'greedy', 'accuracy', 'random'
 plt.rcParams.update({
     'font.family': 'STIXGeneral', 'mathtext.fontset': 'stix', 'font.size': 9, 'axes.labelsize': 9,
     'xtick.labelsize': 8, 'ytick.labelsize': 8, 'legend.fontsize': 8, 'axes.linewidth': .6,
@@ -44,6 +44,10 @@ def explored():
                 found[r['selector'].split(':')[0], r['keep']].append(r['metrics']['tie_split_accuracy_pct'])
             for (method, keep), values in found.items():
                 out[n, method, keep].append(st.mean(values))
+    for seed in SEEDS:
+        path = RUNS / f'exhaustive/xs16-{seed}/exploration.json'
+        out[16, 'exhaustive', 4] += [r['metrics']['tie_split_accuracy_pct'] for r in json.loads(path.read_text())['results']
+                                     if r['selector'] == 'exhaustive']
     return out
 
 
@@ -77,18 +81,19 @@ def pruning(accuracy):
     a.set(xlim=(3.5, 18.3), ylim=(54, 75), xlabel='Members in the ensemble', ylabel='Accuracy (%)')
     a.legend(frameon=False, loc='lower right', handlelength=2.6)
 
-    places = {(8, 'greedy'): 6.4, (8, 'accuracy'): 5.4, (8, 'random'): 4.4, (4, 'greedy'): 2.4, (4, 'accuracy'): 1.4, (4, 'random'): .4}
+    places = {(8, 'greedy'): 7.4, (8, 'accuracy'): 6.4, (8, 'random'): 5.4,
+              (4, 'exhaustive'): 3.4, (4, 'greedy'): 2.4, (4, 'accuracy'): 1.4, (4, 'random'): .4}
     for (n, m), y in places.items():
         d = [p - q for p, q in zip(accuracy[16, m, n], accuracy[n, 'unpruned', n])]
         half = stats.t.ppf(.975, len(d) - 1) * st.stdev(d) / len(d) ** .5
         print(f'16 to {n}, {m}: {st.mean(d):.2f} +- {half:.2f} points against training directly')
         b.errorbar(st.mean(d), y, xerr=half, capsize=2.2, elinewidth=.9, capthick=.9, **marker(m))
     b.axvline(0, color='k', lw=.7, ls=(0, (4, 3)))
-    b.set_yticks(list(places.values()), [NAMES[m] for _, m in places])
+    b.set_yticks(list(places.values()), [NAMES.get(m, 'Exhaustive') for _, m in places])
     b.tick_params(axis='y', length=0)
     b.xaxis.set_major_locator(MultipleLocator(5))
-    b.set(xlim=(-19, 3), ylim=(-.4, 8), xlabel='Difference from training directly (points)')
-    for y, n in ((7.15, 8), (3.15, 4)):
+    b.set(xlim=(-19, 3), ylim=(-.4, 9), xlabel='Difference from training directly (points)')
+    for y, n in ((8.15, 8), (4.15, 4)):
         b.text(-18.4, y, f'16 to {n} members', fontsize=8, style='italic')
     for axes, name in ((a, '(a)'), (b, '(b)')):
         axes.set_title(name, loc='left', fontsize=9)
