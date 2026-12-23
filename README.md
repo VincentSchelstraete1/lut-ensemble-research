@@ -14,7 +14,8 @@ PolyLUT and NeuraLUT.
 4. [Check that it works](#4-check-that-it-works)
 5. [Reproduce results](#5-reproduce-results)
 6. [Adding pruning methods](#6-adding-pruning-methods)
-7. [Dashboard](#7-dashboard)
+7. [Pruning notebook](#7-pruning-notebook)
+8. [Dashboard](#8-dashboard)
 
 ## 1. Results so far
 
@@ -196,7 +197,7 @@ lutens explore runs/experiments/my-test
 
 `select` picks the members and saves the choice. `explore` then scores that choice on data the method never saw, and
 prints a table with accuracy, loss and estimated LUTs. Don't tune a method on the `explore` numbers, or they stop being a
-fair test. You can also see the result on the Pruning page of the [dashboard](#7-dashboard).
+fair test. You can also see the result on the Pruning page of the [dashboard](#8-dashboard).
 
 For a fair comparison, look at three things: `random`, `greedy`, and an ensemble trained directly at the smaller size (the
 `unpruned` row of `xs4` or `xs8`). Use all three seeds before trusting a difference. If a method looks good, retrain what it
@@ -221,7 +222,38 @@ These are the commands you'll use most. `lutens COMMAND --help` lists the option
 You can add new ways of combining the members in `src/lutens/combine/`, and new architectures in `src/lutens/models/`. The
 [developer guide](docs/DEVELOPER_GUIDE.md) has an example of each.
 
-## 7. Dashboard
+## 7. Pruning notebook
+
+The notebook is the quickest way to try a pruning method. You write the method in a cell, and a few seconds later you see a
+table and a graph comparing it with other methods and with training directly. Nothing gets trained.
+
+It runs on your own computer, so you need the repo installed (section 2), the data (section 3) and the trained ensembles from
+section 5. The 16-member ones are enough to start. Without the 4 and 8-member ones, the "trained directly" row is left out.
+
+Make your own copy first. Git ignores the `runs/` folder, so your experiments don't end up in a commit.
+
+```bash
+mkdir -p runs/notebook
+cp -n notebooks/pruning.ipynb runs/notebook/pruning.ipynb
+```
+
+Then open it in your browser:
+
+```bash
+uv run --no-project --python .venv/bin/python --with jupyterlab --with matplotlib --with numpy==1.26.4 jupyter lab runs/notebook/pruning.ipynb
+```
+
+1. Choose Run → Run All Cells. The first time takes a minute or two.
+2. Write your method in the cell that starts with `@method`, and run the cell with Shift+Enter.
+3. Put its name in the `compare([...])` line below and run that cell. Methods from `src/lutens/select/` work there by name
+   too, for example `forward`.
+4. Repeat steps 2 and 3 as often as you like. The last part of the notebook is the final test on the `explore` data, so leave
+   that until the method is finished.
+
+Inside a cell, import from the package by its full name, for example `from lutens.analyze import votes`. To keep a method,
+copy it into `src/lutens/select/` and use `@selector('name')` instead of `@method`, as in section 6.
+
+## 8. Dashboard
 
 ![Pruning page of the dashboard: accuracy against members kept for each method, and which of the 16 members greedy kept.](docs/figures/dashboard.png)
 
