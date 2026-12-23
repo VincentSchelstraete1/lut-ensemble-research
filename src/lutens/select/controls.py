@@ -3,7 +3,11 @@ import itertools
 import math
 import random as _random
 
+import torch
+
 from . import selector
+from ..analyze import votes
+
 
 
 @selector('random')
@@ -53,3 +57,39 @@ def forward(p,k):
         keep.append(best_member)
         remaining.remove(best_member)
     return keep
+
+@selector('diversity')
+def diversity(p, k):
+    """Diversity based pruning: select members that are most different from each other"""
+
+    keep = []
+    remaining = list(range(p.n_members))
+    accuracies = p.accuracy()
+    v = votes(p.scores)
+
+    while len(keep) < k:
+        best_member = None
+        if not keep:
+            best_member = max(remaining, key=lambda i: accuracies[i])
+        else:
+            best_diversity = float('-inf')
+            for member in remaining:
+                diversity_score = 0
+                for other in keep:
+                    agreement = torch.minimum(
+                        v[:, member, :],
+                        v[:, other, :]
+                    ).sum(dim=1).mean().item()
+                    diversity_score += 1 - agreement
+                if diversity_score > best_diversity:
+                    best_diversity = diversity_score
+                    best_member = member
+        keep.append(best_member)
+        remaining.remove(best_member)
+    return keep
+
+# TODO: Error correlation-based pruning
+# TODO: Double-fault pruning
+# TODO: K-means clustering-based pruning
+# TODO: Class-aware pruning
+# TODO: Learned weight-based pruning
