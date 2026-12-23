@@ -1,5 +1,21 @@
 # Results
 
+## TLDR
+
+Thus far pruning large ensembles has not proven far more accurate than directly training small ones and in most cases it is
+less accurate.
+
+Main results:
+
+- Pruning alone loses accuracy when compared to directly training a small model
+  ([results](#3-pruning-without-retraining)).
+- Currently forward selection based pruning has proven most effective, closely followed by contribution based pruning (called
+  greedy below).
+- Retraining has been an effective method to close the gap but it has not shown very large advantages over directly trained
+  models.
+- After retraining, the choice of models matters little. Randomly chosen members with retraining were not much less accurate
+  than contribution based pruning with retraining, despite the large difference without retraining.
+
 All numbers so far, last updated 2026-12-23. They cover NeuraLUT-XS. The full LogicNets and PolyLUT runs are still
 training. The [README](../README.md) has the short version and the steps to reproduce it.
 
